@@ -32,11 +32,12 @@ workflows:
         script: |
           BUILD_NUMBER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" --platform=IOS | tail -1)
           BUILD_NUMBER=$((BUILD_NUMBER + 1))
-          cd ios && agvtool new-version -all "$BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $CM_ENV
 
       - name: Build IPA
         script: |
           flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
             --flavor dev \
             --dart-define-from-file=config/dev.json \
             --export-options-plist=ios/ExportOptions-dev.plist
@@ -89,11 +90,12 @@ workflows:
         script: |
           BUILD_NUMBER=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" --platform=IOS | tail -1)
           BUILD_NUMBER=$((BUILD_NUMBER + 1))
-          cd ios && agvtool new-version -all "$BUILD_NUMBER"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> $CM_ENV
 
       - name: Build IPA
         script: |
           flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
             --dart-define-from-file=config/prod.json \
             --export-options-plist=ios/ExportOptions.plist
 
