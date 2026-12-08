@@ -203,6 +203,30 @@ class _RetroShareSheetState extends State<RetroShareSheet> {
     }
   }
 
+  // Captura o PNG, fecha o sheet e executa a ação — necessário para que o
+  // share sheet do sistema e o Instagram apareçam sem conflito com o modal.
+  Future<void> _runAndClose(Future<String?> Function(Uint8List png) action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final nav = Navigator.of(context);
+    try {
+      final png = await ImageShare.capture(_boundary,
+          pixelRatio: RetroShareSheet.pixelRatio);
+      nav.pop();
+      // Aguarda a animação de fechar o sheet antes de apresentar outro modal.
+      await Future.delayed(const Duration(milliseconds: 350));
+      final msg = await action(png);
+      if (msg != null) messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      final msg = e is PlatformException && e.code == 'not_installed'
+          ? 'Instagram não está instalado no dispositivo.'
+          : 'Não foi possível gerar a imagem.';
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   String get _name => storyFileName(widget.r, widget.story);
 
   @override
@@ -257,15 +281,15 @@ class _RetroShareSheetState extends State<RetroShareSheet> {
                           png,
                           name: _name)
                       ? 'Imagem copiada. É só colar no WhatsApp ou onde quiser.'
-                      : 'Não deu para copiar. Use Mais opções.'),
+                      : 'Não deu para copiar. Tente Mais opções.'),
                 ),
                 const SizedBox(width: 10),
-                _Option(
+_Option(
                   label: 'Mais opções',
                   icon: Icons.more_horiz_rounded,
                   gradient: const [RetroColors.darkA, RetroColors.darkA],
                   busy: _busy,
-                  onTap: () => _run((png) async {
+                  onTap: () => _runAndClose((png) async {
                     await ImageShare.shareSystem(png,
                         name: _name,
                         text:
