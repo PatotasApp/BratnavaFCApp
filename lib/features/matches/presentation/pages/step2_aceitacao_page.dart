@@ -968,6 +968,23 @@ class _PlayerRow extends StatelessWidget {
 
     final showAccept = _canAct && variant.showAcceptBtn;
     final showReject = _canAct && variant.showRejectBtn;
+    final hasActions = showAccept || showReject;
+    Widget selfBadge() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.accentOf(theme.brightness),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            'Você',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: AppColors.onAccentOf(theme.brightness),
+            ),
+          ),
+        );
     final photoUrl = player.photoUrl?.trim().isNotEmpty == true
         ? player.photoUrl
         : photoUrlOverride;
@@ -1083,25 +1100,9 @@ class _PlayerRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (isMe) ...[
+                      if (isMe && hasActions) ...[
                         const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentOf(theme.brightness),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'Você',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                              color: AppColors.onAccentOf(theme.brightness),
-                            ),
-                          ),
-                        ),
+                        selfBadge(),
                       ],
                     ],
                   ),
@@ -1116,7 +1117,9 @@ class _PlayerRow extends StatelessWidget {
           SizedBox(
             key: ValueKey('match-player-actions-${player.matchPlayerId}'),
             width: _actionsWidth,
-            child: Row(
+            child: !hasActions && isMe
+                ? Align(alignment: Alignment.centerRight, child: selfBadge())
+                : Row(
               children: [
                 SizedBox(
                   width: PrototypeLayout.minimumTouchTarget,
