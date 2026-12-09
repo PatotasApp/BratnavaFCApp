@@ -53,9 +53,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
     // responde 403. Ver dashboard_page para o diagnóstico completo.
     final groupId = account?.activeGroupId ?? activePlayer?.groupId;
     final playerId = account?.activePlayerId ?? activePlayer?.playerId;
-    final filterPlayerId = _onlyMine ? playerId : null;
+    final isGuest = activePlayer?.groupId == groupId && activePlayer?.isGuest == true;
+    final onlyMine = isGuest || _onlyMine;
+    final filterPlayerId = onlyMine ? playerId : null;
 
-    final historyAsync = groupId == null || groupId.isEmpty
+    final historyAsync = groupId == null || groupId.isEmpty || (isGuest && playerId == null)
         ? null
         : ref.watch(
             historyPageProvider(
@@ -84,7 +86,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
           if (playerId != null)
             SliverToBoxAdapter(
               child: _HistoryFilter(
-                onlyMine: _onlyMine,
+                onlyMine: onlyMine,
+                guestOnly: isGuest,
                 onChanged: _setOnlyMine,
               ),
             ),
@@ -125,7 +128,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 if (finalized.isEmpty) {
                   return SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _HistoryEmpty(onlyMine: _onlyMine),
+                    child: _HistoryEmpty(onlyMine: onlyMine),
                   );
                 }
 
@@ -200,10 +203,12 @@ class _HistoryHeader extends StatelessWidget {
 
 class _HistoryFilter extends StatelessWidget {
   final bool onlyMine;
+  final bool guestOnly;
   final ValueChanged<bool> onChanged;
 
   const _HistoryFilter({
     required this.onlyMine,
+    required this.guestOnly,
     required this.onChanged,
   });
 
@@ -221,7 +226,7 @@ class _HistoryFilter extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Expanded(
+            if (!guestOnly) Expanded(
               child: _FilterButton(
                 selected: !onlyMine,
                 label: 'Todas',
