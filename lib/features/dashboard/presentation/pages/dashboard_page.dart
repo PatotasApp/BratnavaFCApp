@@ -873,7 +873,9 @@ class _NextMatchBandState extends State<_NextMatchBand> {
     final player = match!.findPlayer(playerId);
     final response = player?.inviteResponse;
     final step = header.step;
-    final canRespond = step == MatchStep.create || step == MatchStep.accept;
+    final canRespond = player != null &&
+        (!player.isGuest || player.hasMatchInvite) &&
+        (step == MatchStep.create || step == MatchStep.accept);
 
     // `team`: 0 = sem time, 1 = A, 2 = B.
     // Usa `match!` e não o promovido: a promoção de tipo não atravessa o corpo
@@ -981,6 +983,14 @@ class _NextMatchBandState extends State<_NextMatchBand> {
               onAccept: onAccept,
               onDecline: onDecline,
             ),
+          ],
+          if (player?.isGuest == true &&
+              !player!.hasMatchInvite &&
+              (step == MatchStep.create || step == MatchStep.accept)) ...[
+            const SizedBox(height: 12),
+            Text('Aguardando convite para esta partida.',
+                style:
+                    TextStyle(color: context.appTextSecondary, fontSize: 12)),
           ],
           // Depois da aceitação não há botão de abrir: o cabeçalho do card já
           // é tocável e leva para a partida, então o botão só repetia a ação
