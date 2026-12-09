@@ -21,6 +21,7 @@ import '../../../members/presentation/providers/members_provider.dart';
 import '../../domain/entities/match_models.dart';
 import '../providers/match_provider.dart';
 import '../widgets/match_add_guest_sheet.dart';
+import '../widgets/match_guest_options_sheet.dart';
 import '../widgets/match_player_role_toggle.dart';
 
 class Step2AceitacaoPage extends ConsumerStatefulWidget {
@@ -40,11 +41,12 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
       final group = (body['data'] ?? body) as Map;
       final guests = ((group['players'] ?? []) as List)
           .whereType<Map>()
-          .where((p) =>
-              p['isGuest'] == true &&
-              p['guestHasGroupAccess'] == true &&
-              p['userId'] != null &&
-              p['status'] == 1)
+          .where(
+            (p) =>
+                p['isGuest'] == true &&
+                (p['userId'] == null || p['guestHasGroupAccess'] == true) &&
+                p['status'] == 1,
+          )
           .toList();
       if (!mounted) return;
       final existing = [
@@ -53,59 +55,79 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
         ...ref.read(matchNotifierProvider).waitingPlayers,
       ].map((p) => p.playerId).toSet();
       await showModalBottomSheet<void>(
-          context: context,
-          useSafeArea: true,
-          builder: (ctx) => SafeArea(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const ListTile(title: Text('Convidar jogadores')),
-                if (guests.isEmpty)
-                  const ListTile(
-                      title: Text('Nenhum convidado com acesso à patota.')),
-                Flexible(
-                    child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: guests.length,
-                        itemBuilder: (ctx, i) {
-                          final guest = guests[i];
-                          final id = guest['id'].toString();
-                          final already = existing.contains(id);
-                          return ListTile(
-                              title: Text(guest['name']?.toString() ?? ''),
-                              trailing: TextButton(
-                                  onPressed: already
-                                      ? null
-                                      : () async {
-                                          try {
-                                            await dio.post(
-                                                '/api/Matches/group/$groupId/$matchId/guests/$id/invite');
-                                            if (ctx.mounted) Navigator.pop(ctx);
-                                            await ref
-                                                .read(matchNotifierProvider
-                                                    .notifier)
-                                                .refresh();
-                                            if (mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(const SnackBar(
-                                                      content: Text(
-                                                          'Convite enviado.')));
-                                            }
-                                          } catch (_) {
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(ctx)
-                                                  .showSnackBar(const SnackBar(
-                                                      content: Text(
-                                                          'Não foi possível enviar o convite.')));
-                                            }
-                                          }
-                                        },
-                                  child: Text(
-                                      already ? 'Na partida' : 'Convidar')));
-                        })),
-              ])));
+        context: context,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(title: Text('Convidados cadastrados')),
+              if (guests.isEmpty)
+                const ListTile(
+                  title: Text('Nenhum convidado cadastrado disponível.'),
+                ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: guests.length,
+                  itemBuilder: (ctx, i) {
+                    final guest = guests[i];
+                    final id = guest['id'].toString();
+                    final already = existing.contains(id);
+                    return ListTile(
+                      title: Text(guest['name']?.toString() ?? ''),
+                      trailing: TextButton(
+                        onPressed: already
+                            ? null
+                            : () async {
+                                try {
+                                  await dio.post(
+                                    '/api/Matches/group/$groupId/$matchId/guests/$id/invite',
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  await ref
+                                      .read(matchNotifierProvider.notifier)
+                                      .refresh();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          guest['userId'] == null
+                                              ? 'Convidado incluído na partida.'
+                                              : 'Convite enviado.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                } catch (_) {
+                                  if (ctx.mounted) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Não foi possível enviar o convite.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                        child: Text(already ? 'Na partida' : 'Convidar'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Não foi possível carregar os convidados.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível carregar os convidados.'),
+          ),
+        );
       }
     }
   }
@@ -121,7 +143,10 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
   String _tab = _tabAccepted;
 
   Future<void> _showHistory(
-      String groupId, String matchId, MatchPlayerInfo player) async {
+    String groupId,
+    String matchId,
+    MatchPlayerInfo player,
+  ) async {
     await showParticipationHistorySheet(
       context: context,
       playerName: player.playerName,
@@ -140,8 +165,11 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     final messenger = ScaffoldMessenger.of(context);
     var profile = await api.group(groupId).catchError((Object e) {
       debugPrint('[Completar partida] falha ao carregar a patota: $e');
-      messenger.showSnackBar(SnackBar(
-          content: Text('Não foi possível carregar as vagas da partida. $e')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Não foi possível carregar as vagas da partida. $e'),
+        ),
+      );
       throw e;
     });
     DiscoveryMatch? current;
@@ -153,148 +181,197 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     }
     if (!mounted) return;
     if (current == null) {
-      debugPrint('[Completar partida] partida $matchId não veio em '
-          'upcomingMatches (${profile.matches.map((m) => m.id).toList()})');
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Esta partida não está disponível para receber '
-              'jogadores de fora (precisa estar em aceitação e ainda não ter '
-              'começado).')));
+      debugPrint(
+        '[Completar partida] partida $matchId não veio em '
+        'upcomingMatches (${profile.matches.map((m) => m.id).toList()})',
+      );
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Esta partida não está disponível para receber '
+            'jogadores de fora (precisa estar em aceitação e ainda não ter '
+            'começado).',
+          ),
+        ),
+      );
       return;
     }
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) => StatefulBuilder(builder: (ctx, setSheet) {
-        Future<void> reload() async {
-          profile = await api.group(groupId);
-          for (final match in profile.matches) {
-            if (match.id == matchId) {
-              current = match;
-              break;
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          Future<void> reload() async {
+            profile = await api.group(groupId);
+            for (final match in profile.matches) {
+              if (match.id == matchId) {
+                current = match;
+                break;
+              }
             }
+            if (ctx.mounted) setSheet(() {});
           }
-          if (ctx.mounted) setSheet(() {});
-        }
 
-        Future<void> add() async {
-          var slots = 1;
-          var position = 1;
-          final ok = await showDialog<bool>(
+          Future<void> add() async {
+            var slots = 1;
+            var position = 1;
+            final ok = await showDialog<bool>(
               context: ctx,
               builder: (dialogContext) => StatefulBuilder(
-                  builder: (ctx, setDialog) => AlertDialog(
-                        title: const Text('Abrir vagas'),
-                        content:
-                            Column(mainAxisSize: MainAxisSize.min, children: [
-                          DropdownButtonFormField<int>(
-                              initialValue: position,
-                              decoration: const InputDecoration(
-                                  labelText: 'Preferência'),
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 1, child: Text('Qualquer posição')),
-                                DropdownMenuItem(
-                                    value: 2, child: Text('Linha')),
-                                DropdownMenuItem(
-                                    value: 3, child: Text('Goleiro')),
-                              ],
-                              onChanged: (v) =>
-                                  setDialog(() => position = v ?? 1)),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                              initialValue: '1',
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                  labelText: 'Quantidade'),
-                              onChanged: (v) => slots = int.tryParse(v) ?? 1),
-                        ]),
-                        actions: [
-                          TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('Cancelar')),
-                          FilledButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('Publicar'))
+                builder: (ctx, setDialog) => AlertDialog(
+                  title: const Text('Abrir vagas'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<int>(
+                        initialValue: position,
+                        decoration: const InputDecoration(
+                          labelText: 'Preferência',
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 1,
+                            child: Text('Qualquer posição'),
+                          ),
+                          DropdownMenuItem(value: 2, child: Text('Linha')),
+                          DropdownMenuItem(value: 3, child: Text('Goleiro')),
                         ],
-                      )));
-          if (ok == true) {
-            await api.createOpening(groupId, matchId, slots, position);
-            await reload();
+                        onChanged: (v) => setDialog(() => position = v ?? 1),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        initialValue: '1',
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Quantidade',
+                        ),
+                        onChanged: (v) => slots = int.tryParse(v) ?? 1,
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancelar'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Publicar'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            if (ok == true) {
+              await api.createOpening(groupId, matchId, slots, position);
+              await reload();
+            }
           }
-        }
 
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-          child: Column(
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(children: [
-                  Expanded(
+                Row(
+                  children: [
+                    Expanded(
                       child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        Text('Completar a partida',
-                            style: Theme.of(ctx)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w900)),
-                        const Text(
-                            'Publique vagas ou convide um perfil específico.')
-                      ])),
-                  IconButton(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Completar a partida',
+                            style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const Text(
+                            'Publique vagas ou convide um perfil específico.',
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
                       onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close_rounded))
-                ]),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 if (current!.openings.isEmpty)
                   const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Text('Nenhuma vaga aberta nesta partida.',
-                          textAlign: TextAlign.center)),
-                ...current!.openings.map((opening) => Card(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text(
+                      'Nenhuma vaga aberta nesta partida.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ...current!.openings.map(
+                  (opening) => Card(
                     child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(children: [
-                          Icon(opening.position == 3
-                              ? Icons.sports_soccer_rounded
-                              : Icons.directions_run_rounded),
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            opening.position == 3
+                                ? Icons.sports_soccer_rounded
+                                : Icons.directions_run_rounded,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
-                              child: Text(
-                                  '${opening.label}\n${opening.available} ${opening.available == 1 ? 'vaga disponível' : 'vagas disponíveis'}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700))),
+                            child: Text(
+                              '${opening.label}\n${opening.available} ${opening.available == 1 ? 'vaga disponível' : 'vagas disponíveis'}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                           IconButton.filledTonal(
-                              tooltip: 'Buscar jogador',
-                              onPressed: () => Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                      builder: (_) => Scaffold(
-                                          appBar: AppBar(
-                                              title:
-                                                  const Text('Buscar jogador')),
-                                          body: DiscoverySearchPage(
-                                              preferredMatchId: matchId,
-                                              openingId: opening.id)))),
-                              icon: const Icon(Icons.person_search_rounded)),
+                            tooltip: 'Buscar jogador',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => Scaffold(
+                                  appBar: AppBar(
+                                    title: const Text('Buscar jogador'),
+                                  ),
+                                  body: DiscoverySearchPage(
+                                    preferredMatchId: matchId,
+                                    openingId: opening.id,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            icon: const Icon(Icons.person_search_rounded),
+                          ),
                           IconButton(
-                              tooltip: 'Excluir vaga',
-                              onPressed: () async {
-                                await api.deleteOpening(groupId, opening.id);
-                                await reload();
-                              },
-                              icon: Icon(Icons.delete_outline_rounded,
-                                  color: Theme.of(ctx).colorScheme.error)),
-                        ])))),
+                            tooltip: 'Excluir vaga',
+                            onPressed: () async {
+                              await api.deleteOpening(groupId, opening.id);
+                              await reload();
+                            },
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              color: Theme.of(ctx).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                    onPressed: add,
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Abrir nova vaga')),
-              ]),
-        );
-      }),
+                  onPressed: add,
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Abrir nova vaga'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -311,10 +388,32 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     }
   }
 
+  Future<void> _showGuestOptions(
+    String groupId,
+    String? matchId,
+    GroupIcons icons,
+  ) async {
+    final choice = await showModalBottomSheet<MatchGuestChoice>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => MatchGuestOptionsSheet(
+        canChooseExisting: matchId != null && groupId.isNotEmpty,
+      ),
+    );
+    if (!mounted) return;
+    if (choice == MatchGuestChoice.existing && matchId != null) {
+      await _inviteLinkedGuest(groupId, matchId);
+    } else if (choice == MatchGuestChoice.newGuest) {
+      await _addGuest(icons);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    ref.listen(matchNotifierProvider.select((state) => state.error),
-        (previous, error) {
+    ref.listen(matchNotifierProvider.select((state) => state.error), (
+      previous,
+      error,
+    ) {
       if (error == null || error == previous) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -341,8 +440,9 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     final isGroupAdmin =
         gid.isNotEmpty && (account?.isGroupAdmin(gid) ?? false);
     final isAdmin = isGroupAdmin;
-    final icons =
-        GroupIcons.from(ref.watch(groupSettingsProvider(gid)).valueOrNull);
+    final icons = GroupIcons.from(
+      ref.watch(groupSettingsProvider(gid)).valueOrNull,
+    );
 
     return Column(
       children: [
@@ -374,36 +474,32 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                           false)) ...[
                     const SizedBox(height: 10),
                     SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.tonalIcon(
-                          onPressed: () => _manageOpenings(gid, s.matchId!),
-                          icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('Completar com jogadores de fora'),
-                        )),
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _manageOpenings(gid, s.matchId!),
+                        icon: const Icon(Icons.person_add_alt_1_rounded),
+                        label: const Text('Completar com jogadores de fora'),
+                      ),
+                    ),
                   ],
                   if (widget.linkedPollStrip != null) ...[
                     const SizedBox(height: 10),
                     widget.linkedPollStrip!,
                   ],
                   if (isAdmin) ...[
-                    if ((s.matchId ?? '').isNotEmpty && gid.isNotEmpty)
-                      SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _inviteLinkedGuest(gid, s.matchId!),
-                              icon: const Icon(Icons.send_outlined),
-                              label:
-                                  const Text('Convidar jogadores com conta'))),
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
+                    SizedBox(
+                      width: double.infinity,
                       child: OutlinedButton.icon(
-                        key: const Key('add-match-guest-button'),
-                        onPressed: s.mutating ? null : () => _addGuest(icons),
-                        icon: const Icon(Icons.person_add_alt_1_outlined,
-                            size: 17),
-                        label: const Text('Adicionar convidado'),
+                        key: const Key('call-match-guests-button'),
+                        onPressed: s.mutating
+                            ? null
+                            : () => _showGuestOptions(gid, s.matchId, icons),
+                        icon: const Icon(
+                          Icons.person_add_alt_1_outlined,
+                          size: 17,
+                        ),
+                        label: const Text('Chamar convidados'),
                       ),
                     ),
                   ],
@@ -479,7 +575,10 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: AppColors.onDark))
+                            strokeWidth: 2,
+                            color: AppColors.onDark,
+                          ),
+                        )
                       : const Icon(Icons.arrow_forward),
                   label: const Text('Ir para montagem dos times'),
                 ),
@@ -580,9 +679,11 @@ class _AcceptanceSummaryCard extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: AppColors.accentBgOf(theme.brightness),
                     ),
-                    child: Icon(Icons.groups_rounded,
-                        size: 20,
-                        color: AppColors.accentTextOf(theme.brightness)),
+                    child: Icon(
+                      Icons.groups_rounded,
+                      size: 20,
+                      color: AppColors.accentTextOf(theme.brightness),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -598,8 +699,9 @@ class _AcceptanceSummaryCard extends StatelessWidget {
                             fontSize: 17,
                             height: 1.2,
                             fontWeight: FontWeight.w800,
-                            color:
-                                isDark ? AppColors.onDark : AppColors.lightText,
+                            color: isDark
+                                ? AppColors.onDark
+                                : AppColors.lightText,
                           ),
                         ),
                         if (meta.isNotEmpty) ...[
@@ -630,13 +732,16 @@ class _AcceptanceSummaryCard extends StatelessWidget {
                         ],
                         if (waitingCount > 0) ...[
                           const SizedBox(height: 3),
-                          Text('$waitingCount na lista de espera',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.amber400
-                                      : AppColors.amber800,
-                                  fontWeight: FontWeight.w600)),
+                          Text(
+                            '$waitingCount na lista de espera',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark
+                                  ? AppColors.amber400
+                                  : AppColors.amber800,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -728,7 +833,8 @@ class _InviteCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.slate900 : AppColors.lightCard,
         border: Border.all(
-            color: isDark ? AppColors.slate700 : AppColors.lightBorder),
+          color: isDark ? AppColors.slate700 : AppColors.lightBorder,
+        ),
         borderRadius: BorderRadius.circular(PrototypeLayout.cardRadius),
       ),
       child: Column(
@@ -744,46 +850,49 @@ class _InviteCard extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Column(
                     children: [
-                      Icon(Icons.group_outlined,
-                          size: 20, color: AppColors.slate400),
+                      Icon(
+                        Icons.group_outlined,
+                        size: 20,
+                        color: AppColors.slate400,
+                      ),
                       SizedBox(height: 6),
-                      Text('Nenhum jogador',
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.slate400)),
+                      Text(
+                        'Nenhum jogador',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.slate400,
+                        ),
+                      ),
                     ],
                   ),
                 )
               else ...[
-                ..._withDividers(
-                  regular.map(_row).toList(),
-                  isDark: isDark,
-                ),
+                ..._withDividers(regular.map(_row).toList(), isDark: isDark),
                 if (guests.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          'CONVIDADOS',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.6,
-                            color: isDark
-                                ? AppColors.slate500
-                                : AppColors.slate400,
+                    child: Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            'CONVIDADOS',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.6,
+                              color: isDark
+                                  ? AppColors.slate500
+                                  : AppColors.slate400,
+                            ),
                           ),
                         ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ]),
+                        const Expanded(child: Divider()),
+                      ],
+                    ),
                   ),
-                  ..._withDividers(
-                    guests.map(_row).toList(),
-                    isDark: isDark,
-                  ),
+                  ..._withDividers(guests.map(_row).toList(), isDark: isDark),
                 ],
               ],
               if (waitingItems.isNotEmpty) ...[
@@ -814,10 +923,13 @@ class _InviteCard extends StatelessWidget {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color:
-                              isDark ? AppColors.amber950 : AppColors.amber50,
+                          color: isDark
+                              ? AppColors.amber950
+                              : AppColors.amber50,
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
@@ -836,8 +948,10 @@ class _InviteCard extends StatelessWidget {
                 ),
                 ..._withDividers(
                   waitingItems
-                      .map((player) =>
-                          _row(player, rowVariant: _InviteVariant.waiting))
+                      .map(
+                        (player) =>
+                            _row(player, rowVariant: _InviteVariant.waiting),
+                      )
                       .toList(),
                   isDark: isDark,
                 ),
@@ -850,23 +964,23 @@ class _InviteCard extends StatelessWidget {
   }
 
   Widget _row(MatchPlayerInfo p, {_InviteVariant? rowVariant}) => _PlayerRow(
-        player: p,
-        isMe: p.playerId == myId,
-        photoUrlOverride: p.playerId == myId ? myPhotoUrl : null,
-        isGuest: p.isGuest,
-        isAdmin: isAdmin,
-        icons: icons,
-        variant: rowVariant ?? variant,
-        // São duas ações independentes na mesma linha. O aceite/recusa usa o
-        // playerId; a troca de função usa o matchPlayerId. Não compartilhe o
-        // indicador visual entre elas.
-        inviteBusy: pendingPlayerIds.contains(p.playerId),
-        roleBusy: pendingPlayerIds.contains(p.matchPlayerId),
-        onAccept: onAccept,
-        onReject: onReject,
-        onSetRole: onSetRole,
-        onHistory: onHistory,
-      );
+    player: p,
+    isMe: p.playerId == myId,
+    photoUrlOverride: p.playerId == myId ? myPhotoUrl : null,
+    isGuest: p.isGuest,
+    isAdmin: isAdmin,
+    icons: icons,
+    variant: rowVariant ?? variant,
+    // São duas ações independentes na mesma linha. O aceite/recusa usa o
+    // playerId; a troca de função usa o matchPlayerId. Não compartilhe o
+    // indicador visual entre elas.
+    inviteBusy: pendingPlayerIds.contains(p.playerId),
+    roleBusy: pendingPlayerIds.contains(p.matchPlayerId),
+    onAccept: onAccept,
+    onReject: onReject,
+    onSetRole: onSetRole,
+    onHistory: onHistory,
+  );
 
   /// `.proto-card>.proto-list-row+.proto-list-row{border-top-color:…}` — o
   /// protótipo separa as linhas de dentro de um card por um fio, não por
@@ -875,11 +989,13 @@ class _InviteCard extends StatelessWidget {
     final out = <Widget>[];
     for (var i = 0; i < rows.length; i++) {
       if (i > 0) {
-        out.add(Divider(
-          height: 1,
-          thickness: 1,
-          color: isDark ? AppColors.slate800 : AppColors.lightBorder,
-        ));
+        out.add(
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: isDark ? AppColors.slate800 : AppColors.lightBorder,
+          ),
+        );
       }
       out.add(rows[i]);
     }
@@ -951,8 +1067,8 @@ class _PlayerRow extends StatelessWidget {
     // o avatar não muda de cor conforme aceito/recusado/pendente.
     final avatarBg = isGuest
         ? (isDark
-            ? AppColors.amber500.withValues(alpha: 0.3)
-            : AppColors.amber200)
+              ? AppColors.amber500.withValues(alpha: 0.3)
+              : AppColors.amber200)
         : AppColors.accentBgOf(theme.brightness);
     final avatarFg = isGuest
         ? AppColors.warningLight
@@ -968,8 +1084,9 @@ class _PlayerRow extends StatelessWidget {
     // `.proto-card>.proto-list-row`: fundo e borda transparentes. A linha só
     // vira um cartão próprio quando está solta fora de um card.
     return Container(
-      constraints:
-          const BoxConstraints(minHeight: PrototypeLayout.listRowMinHeight),
+      constraints: const BoxConstraints(
+        minHeight: PrototypeLayout.listRowMinHeight,
+      ),
       padding: PrototypeLayout.listRowPadding,
       child: Row(
         children: [
@@ -987,16 +1104,18 @@ class _PlayerRow extends StatelessWidget {
                     height: _avatarSize,
                     decoration: BoxDecoration(
                       color: avatarBg,
-                      borderRadius:
-                          BorderRadius.circular(PrototypeLayout.avatarRadius),
+                      borderRadius: BorderRadius.circular(
+                        PrototypeLayout.avatarRadius,
+                      ),
                     ),
                     child: Center(
                       child: Text(
                         _initials(player.playerName),
                         style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: avatarFg),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: avatarFg,
+                        ),
                       ),
                     ),
                   ),
@@ -1016,39 +1135,52 @@ class _PlayerRow extends StatelessWidget {
                   height: _identityLineHeight,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Row(children: [
-                      Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(
                           child: UserProfileLink(
-                              userId: player.userId,
-                              child: Text(player.playerName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark
-                                          ? AppColors.onDark
-                                          : AppColors.lightText)))),
-                      if (onHistory != null)
-                        IconButton(
-                          key: ValueKey(
-                              'match-player-history-${player.playerId}'),
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                              width: 32, height: 32),
-                          tooltip: 'Ver histórico de ações',
-                          onPressed: () => onHistory!(player),
-                          icon:
-                              const Icon(Icons.info_outline_rounded, size: 18),
+                            userId: player.userId,
+                            child: Text(
+                              player.playerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? AppColors.onDark
+                                    : AppColors.lightText,
+                              ),
+                            ),
+                          ),
                         ),
-                    ]),
+                        if (onHistory != null)
+                          IconButton(
+                            key: ValueKey(
+                              'match-player-history-${player.playerId}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                            tooltip: 'Ver histórico de ações',
+                            onPressed: () => onHistory!(player),
+                            icon: const Icon(
+                              Icons.info_outline_rounded,
+                              size: 18,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
                 SizedBox(
-                  key:
-                      ValueKey('match-player-metadata-${player.matchPlayerId}'),
+                  key: ValueKey(
+                    'match-player-metadata-${player.matchPlayerId}',
+                  ),
                   height: _metadataLineHeight,
                   child: Row(
                     children: [
@@ -1059,7 +1191,9 @@ class _PlayerRow extends StatelessWidget {
                           icons: icons,
                           busy: roleBusy,
                           onPressed: () => onSetRole(
-                              player.matchPlayerId, !player.isGoalkeeper),
+                            player.matchPlayerId,
+                            !player.isGoalkeeper,
+                          ),
                         )
                       else
                         SizedBox(
@@ -1079,7 +1213,9 @@ class _PlayerRow extends StatelessWidget {
                         const SizedBox(width: 5),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.accentOf(theme.brightness),
                             borderRadius: BorderRadius.circular(999),
@@ -1100,7 +1236,9 @@ class _PlayerRow extends StatelessWidget {
                         Flexible(
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
                             decoration: BoxDecoration(
                               color: isDark
                                   ? AppColors.amber500.withValues(alpha: 0.25)
@@ -1162,14 +1300,14 @@ class _PlayerRow extends StatelessWidget {
                           onTap: () => onAccept(player.playerId),
                         )
                       : showReject
-                          ? _ActionBtn(
-                              icon: Icons.close,
-                              isDark: isDark,
-                              tooltip: 'Recusar',
-                              enabled: !inviteBusy,
-                              onTap: () => onReject(player.playerId),
-                            )
-                          : null,
+                      ? _ActionBtn(
+                          icon: Icons.close,
+                          isDark: isDark,
+                          tooltip: 'Recusar',
+                          enabled: !inviteBusy,
+                          onTap: () => onReject(player.playerId),
+                        )
+                      : null,
                 ),
               ],
             ),
@@ -1200,37 +1338,38 @@ class _ActionBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: Semantics(
-          button: true,
-          enabled: enabled,
-          label: tooltip,
-          child: InkWell(
-            onTap: enabled ? onTap : null,
-            borderRadius: BorderRadius.circular(PrototypeLayout.controlRadius),
-            child: Opacity(
-              opacity: enabled ? 1.0 : 0.4,
-              child: Container(
-                width: PrototypeLayout.minimumTouchTarget,
-                height: PrototypeLayout.minimumTouchTarget,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.slate900 : AppColors.lightCard,
-                  borderRadius:
-                      BorderRadius.circular(PrototypeLayout.controlRadius),
-                  border: Border.all(
-                      color:
-                          isDark ? AppColors.slate700 : AppColors.lightBorder),
-                ),
-                child: Icon(
-                  icon,
-                  size: 15,
-                  color: isDark
-                      ? AppColors.darkTextSecondary
-                      : AppColors.lightTextSecondary,
-                ),
+    message: tooltip,
+    child: Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(PrototypeLayout.controlRadius),
+        child: Opacity(
+          opacity: enabled ? 1.0 : 0.4,
+          child: Container(
+            width: PrototypeLayout.minimumTouchTarget,
+            height: PrototypeLayout.minimumTouchTarget,
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.slate900 : AppColors.lightCard,
+              borderRadius: BorderRadius.circular(
+                PrototypeLayout.controlRadius,
               ),
+              border: Border.all(
+                color: isDark ? AppColors.slate700 : AppColors.lightBorder,
+              ),
+            ),
+            child: Icon(
+              icon,
+              size: 15,
+              color: isDark
+                  ? AppColors.darkTextSecondary
+                  : AppColors.lightTextSecondary,
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
