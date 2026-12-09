@@ -1176,18 +1176,20 @@ class _LiveActionsPanel extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: _ReplayButton(
-                label: 'Jogada',
-                color: theme.colorScheme.primary,
-                loading: publishingType == 'Jogada',
-                disabled: disabled,
-                icon: Icons.videocam_rounded,
-                onPressed: onJogada,
+            if (hasReplayCapture) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _ReplayButton(
+                  label: 'Jogada',
+                  color: theme.colorScheme.primary,
+                  loading: publishingType == 'Jogada',
+                  disabled: disabled,
+                  icon: Icons.videocam_rounded,
+                  onPressed: onJogada,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

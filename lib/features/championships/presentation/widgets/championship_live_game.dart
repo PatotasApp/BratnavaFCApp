@@ -686,6 +686,7 @@ class _LiveGameClockCardState extends ConsumerState<LiveGameClockCard> {
                 child: Text(
                   text,
                   key: const ValueKey('clock-text'),
+                  textAlign: widget.canControl ? TextAlign.start : TextAlign.center,
                   style: Theme.of(context).textTheme.displayMedium?.copyWith(
                         fontWeight: FontWeight.w900,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -702,7 +703,7 @@ class _LiveGameClockCardState extends ConsumerState<LiveGameClockCard> {
             ],
           ),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: widget.canControl ? Alignment.centerLeft : Alignment.center,
             child: Text('Tempo de jogo: ${clock.totalSeconds ~/ 60} min',
                 style: Theme.of(context).textTheme.bodySmall),
           ),

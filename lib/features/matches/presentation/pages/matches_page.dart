@@ -300,7 +300,7 @@ class _MatchesPageState extends ConsumerState<MatchesPage> {
             : const _WaitingForMatchView();
       case MatchStep.accept:
         return Step2AceitacaoPage(
-          linkedPollStrip: s.hasMatch
+          linkedPollStrip: s.hasMatch && (s.step == MatchStep.accept || s.step == MatchStep.teams)
               ? LinkedPollStrip(
                   groupId: groupId,
                   linkedPollId: s.linkedPollId,
@@ -466,7 +466,7 @@ class _MatchesPageState extends ConsumerState<MatchesPage> {
                 })
             : null,
       ),
-      if (s.hasMatch && currentStep != MatchStep.accept)
+      if (s.hasMatch && currentStep == MatchStep.teams)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: LinkedPollStrip(
@@ -586,7 +586,7 @@ class _MatchesPageState extends ConsumerState<MatchesPage> {
                           : null,
                     ),
                   ),
-                  if (s.hasMatch && currentStep != MatchStep.accept)
+                  if (s.hasMatch && currentStep == MatchStep.teams)
                     SliverToBoxAdapter(
                       // O respiro horizontal agora é de quem usa o strip; no
                       // passo 2 ele vem do padding da própria área rolável.
