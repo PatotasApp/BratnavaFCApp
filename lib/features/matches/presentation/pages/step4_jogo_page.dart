@@ -1198,7 +1198,7 @@ class _LiveActionsPanel extends StatelessWidget {
                 ),
               ],
             ),
-            if (canPublishPlay) ...[
+            if (canPublishPlay && hasReplayCapture) ...[
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
