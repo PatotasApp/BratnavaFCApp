@@ -43,7 +43,8 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
           .whereType<Map>()
           .where((p) =>
               p['isGuest'] == true &&
-              (p['userId'] == null || p['guestHasGroupAccess'] == true) &&
+              p['userId'] != null &&
+              p['guestHasGroupAccess'] == true &&
               p['status'] == 1)
           .toList();
       if (!mounted) return;
@@ -51,6 +52,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
         ...ref.read(matchNotifierProvider).acceptedPlayers,
         ...ref.read(matchNotifierProvider).rejectedPlayers,
         ...ref.read(matchNotifierProvider).waitingPlayers,
+        ...ref.read(matchNotifierProvider).pendingPlayers.where((p) => p.hasMatchInvite),
       ].map((p) => p.playerId).toSet();
       await showModalBottomSheet<void>(
           context: context,
@@ -86,9 +88,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                             if (mounted) {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(SnackBar(
-                                                      content: Text(guest['userId'] == null
-                                                          ? 'Convidado incluído na partida.'
-                                                          : 'Convite enviado.')));
+                                                      content: Text('Convite enviado.')));
                                             }
                                           } catch (_) {
                                             if (ctx.mounted) {
@@ -946,8 +946,10 @@ class _PlayerRow extends StatelessWidget {
     return (parts[0][0] + parts.last[0]).toUpperCase();
   }
 
-  // Convidados só podem responder após serem chamados para esta partida.
-  bool get _canAct => (isAdmin || isMe) && (!isGuest || player.hasMatchInvite);
+  // O administrador pode responder por qualquer jogador; o convidado precisa
+  // ter sido chamado antes de responder por conta própria.
+  bool get _canAct => isAdmin ||
+      (isMe && (!isGuest || player.hasMatchInvite));
 
   @override
   Widget build(BuildContext context) {
