@@ -3,6 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patotas_app/features/matches/presentation/widgets/match_guest_options_sheet.dart';
 
 void main() {
+  testWidgets('opção de cadastrado fica desabilitada sem partida', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: MatchGuestOptionsSheet(canChooseExisting: false)),
+    ));
+    final tile = tester.widget<ListTile>(find.ancestor(
+      of: find.text('Escolher cadastrado'), matching: find.byType(ListTile),
+    ));
+    expect(tile.onTap, isNull);
+  });
+
   for (final entry in {
     'Escolher cadastrado': MatchGuestChoice.existing,
     'Adicionar novo convidado': MatchGuestChoice.newGuest,

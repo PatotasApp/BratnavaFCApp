@@ -317,11 +317,11 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
       context: context,
       showDragHandle: true,
       builder: (context) => MatchGuestOptionsSheet(
-        canChooseExisting: matchId != null && groupId.isNotEmpty,
+        canChooseExisting: (matchId?.isNotEmpty ?? false) && groupId.isNotEmpty,
       ),
     );
     if (!mounted) return;
-    if (choice == MatchGuestChoice.existing && matchId != null) {
+    if (choice == MatchGuestChoice.existing && matchId != null && matchId.isNotEmpty) {
       await _inviteLinkedGuest(groupId, matchId);
     } else if (choice == MatchGuestChoice.newGuest) {
       await _addGuest(icons);
