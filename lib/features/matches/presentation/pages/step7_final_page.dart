@@ -259,6 +259,28 @@ class _InfoRow extends StatelessWidget {
       ]);
 }
 
+class _TeamColorDot extends StatelessWidget {
+  final Color? color;
+  final double size;
+
+  const _TeamColorDot({required this.color, required this.size});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color ?? AppColors.slate300,
+          border: Border.all(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.slate400
+                : AppColors.slate500,
+          ),
+        ),
+      );
+}
+
 class _TeamScoreBlock extends StatelessWidget {
   final String name;
   final int goals;
@@ -267,12 +289,7 @@ class _TeamScoreBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-              shape: BoxShape.circle, color: color ?? AppColors.slate300),
-        ),
+        _TeamColorDot(color: color, size: 14),
         const SizedBox(height: 4),
         Text('$goals',
             style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w800)),
@@ -296,12 +313,7 @@ class _ResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: teamColor ?? AppColors.slate300)),
+        _TeamColorDot(color: teamColor, size: 10),
         const SizedBox(width: 8),
         Expanded(child: Text(teamName, style: const TextStyle(fontSize: 14))),
         Text('$goals',
