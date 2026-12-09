@@ -1005,7 +1005,8 @@ class _PlayerRow extends StatelessWidget {
 
   // O administrador pode responder por qualquer jogador; o convidado precisa
   // ter sido chamado antes de responder por conta própria.
-  bool get _canAct => isAdmin || (isMe && (!isGuest || player.hasMatchInvite));
+  bool get _canAct => (isAdmin && !(isMe && isGuest)) ||
+      (isMe && (!isGuest || player.hasMatchInvite));
 
   @override
   Widget build(BuildContext context) {
