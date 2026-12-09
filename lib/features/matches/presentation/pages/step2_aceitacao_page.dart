@@ -946,8 +946,8 @@ class _PlayerRow extends StatelessWidget {
     return (parts[0][0] + parts.last[0]).toUpperCase();
   }
 
-  // Quem pode agir: admin ou o próprio jogador
-  bool get _canAct => isAdmin || isMe;
+  // Convidados só podem responder após serem chamados para esta partida.
+  bool get _canAct => (isAdmin || isMe) && (!isGuest || player.hasMatchInvite);
 
   @override
   Widget build(BuildContext context) {
@@ -1099,34 +1099,6 @@ class _PlayerRow extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               height: 1.2,
                               color: AppColors.onAccentOf(theme.brightness),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (isGuest) ...[
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? AppColors.amber500.withValues(alpha: 0.25)
-                                  : AppColors.amber200,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppColors.warning.withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: const Text(
-                              'Convidado',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.warningLight,
-                              ),
                             ),
                           ),
                         ),

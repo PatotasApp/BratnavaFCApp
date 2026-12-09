@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/utils/money_input.dart';
 import '../../../../core/theme/app_colors.dart';
 
 // ── Container base do bottom sheet ───────────────────────────────────────────
@@ -85,8 +86,12 @@ class SheetField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
-        keyboardType: keyboardType,
-        inputFormatters: inputFormatters,
+        keyboardType: keyboardType == const TextInputType.numberWithOptions(decimal: true)
+            ? TextInputType.number : keyboardType,
+        inputFormatters:
+            keyboardType == const TextInputType.numberWithOptions(decimal: true)
+                ? [MoneyInputFormatter()]
+                : inputFormatters,
         maxLines: maxLines,
         style: TextStyle(
             fontSize: 14,

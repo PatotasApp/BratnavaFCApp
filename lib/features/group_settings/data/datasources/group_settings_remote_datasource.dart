@@ -13,7 +13,9 @@ class GroupSettingsRemoteDataSource {
 
   Future<GroupSettings> fetchGroupSettings(String groupId) async {
     final res = await _dio.get(ApiConstants.groupSettings(groupId));
-    return GroupSettings.fromJson(res.data as Map<String, dynamic>);
+    final body = res.data as Map<String, dynamic>;
+    final data = body['data'];
+    return GroupSettings.fromJson(data is Map<String, dynamic> ? data : body);
   }
 
   Future<void> updateGroupSettings(

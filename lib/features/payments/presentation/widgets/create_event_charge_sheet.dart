@@ -194,7 +194,7 @@ class _CreateEventChargeSheetState extends State<CreateEventChargeSheet> {
                                   }),
                               subtitle: units > 0
                                   ? Text(
-                                      '${selected ? '1 pessoa' : '0 pessoas'} + $guestCount acompanhante(s) × R\$ ${value.toStringAsFixed(2).replaceAll('.', ',')} = R\$ ${(units * value).toStringAsFixed(2).replaceAll('.', ',')}')
+                                      '$units ${units == 1 ? 'pessoa' : 'pessoas'} · R\$ ${(units * value).toStringAsFixed(2).replaceAll('.', ',')}')
                                   : null),
                           ...p.guests.map((g) => CheckboxListTile(
                               dense: true,
@@ -219,14 +219,14 @@ class _CreateEventChargeSheetState extends State<CreateEventChargeSheet> {
                               guestCount > 0 ||
                               p.guests.isNotEmpty) ...[
                             _ExtraCount(
-                                label: 'Adultos a mais',
+                                label: 'Adultos extras',
                                 count: _extraAdults[p.id] ?? 0,
                                 onChanged: (n) =>
                                     setState(() => _extraAdults[p.id] = n)),
                             _ExtraCount(
                                 label: _excludeChildren
-                                    ? 'Crianças a mais · grátis'
-                                    : 'Crianças a mais',
+                                    ? 'Crianças extras · grátis'
+                                    : 'Crianças extras',
                                 count: _extraChildren[p.id] ?? 0,
                                 onChanged: (n) =>
                                     setState(() => _extraChildren[p.id] = n)),
@@ -264,20 +264,21 @@ class _ExtraCount extends StatelessWidget {
   final ValueChanged<int> onChanged;
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(left: 18, right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
       child: Row(children: [
         Expanded(
             child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
         IconButton(
             tooltip: 'Remover $label',
-            visualDensity: VisualDensity.compact,
             onPressed: count > 0 ? () => onChanged(count - 1) : null,
-            icon: const Icon(Icons.remove_circle_outline, size: 18)),
-        Text('$count'),
+            icon: const Icon(Icons.remove_circle_outline, size: 20)),
+        SizedBox(
+            width: 32,
+            child: Text('$count', textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium)),
         IconButton(
             tooltip: 'Adicionar $label',
-            visualDensity: VisualDensity.compact,
             onPressed: count < 100 ? () => onChanged(count + 1) : null,
-            icon: const Icon(Icons.add_circle_outline, size: 18)),
+            icon: const Icon(Icons.add_circle_outline, size: 20)),
       ]));
 }
