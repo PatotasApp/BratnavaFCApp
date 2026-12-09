@@ -60,7 +60,7 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
   void initState() {
     super.initState();
     _discCtrl =
-        TextEditingController(text: (_cell?.discount ?? 0).toStringAsFixed(2));
+        TextEditingController(text: (_cell?.discount ?? 0).toStringAsFixed(2).replaceAll('.', ','));
     _reasonCtrl = TextEditingController(text: _cell?.discountReason ?? '');
   }
 
@@ -116,7 +116,7 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
       };
 
       if (widget.isAdmin) {
-        dto['discount'] = double.tryParse(_discCtrl.text) ?? 0.0;
+        dto['discount'] = double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0.0;
         final reason = _reasonCtrl.text.trim();
         if (reason.isNotEmpty) dto['discountReason'] = reason;
       }

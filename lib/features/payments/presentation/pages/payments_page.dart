@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/money_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -223,6 +224,10 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage>
         charge: charge,
         payment: payment,
         isAdmin: isPaymentAdmin,
+        onRemove: isPaymentAdmin && !charge.isCancelled
+            ? () =>
+                _ds.removeExtraChargePlayer(gid, charge.id, payment.playerId)
+            : null,
         onSubmit: (dto) {
           if (isPaymentAdmin) {
             return _ds.upsertExtraChargePayment(
@@ -711,9 +716,11 @@ class _CaixaViewState extends ConsumerState<_CaixaView> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                   controller: amtCtrl,
-                  keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [MoneyInputFormatter()],
+                  keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                      labelText: 'Valor (R\$)', prefixText: 'R\$ ')),
+                      labelText: 'Valor (R\$)',
+                      prefixText: 'R\$ ')),
               const SizedBox(height: 12),
               TextField(
                   controller: descCtrl,
@@ -1888,7 +1895,7 @@ class _ExtraTab extends ConsumerWidget {
 
 // ── Admin: lista de cobranças ─────────────────────────────────────────────────
 
-class _AdminExtraView extends StatefulWidget {
+class _AdminExtraView extends ConsumerStatefulWidget {
   final String groupId;
   final List<ExtraCharge> charges;
   final List<ExtraCharge> myCharges; // cobranças do próprio financeiro
@@ -1925,11 +1932,84 @@ class _AdminExtraView extends StatefulWidget {
   });
 
   @override
-  State<_AdminExtraView> createState() => _AdminExtraViewState();
+  ConsumerState<_AdminExtraView> createState() => _AdminExtraViewState();
 }
 
-class _AdminExtraViewState extends State<_AdminExtraView> {
+class _AdminExtraViewState extends ConsumerState<_AdminExtraView> {
   final Set<String> _expanded = {};
+
+  Future<void> _editCharge(ExtraCharge charge) async {
+    final name = TextEditingController(text: charge.name);
+    final description = TextEditingController(text: charge.description ?? '');
+    final amount = TextEditingController(
+        text: charge.amount.toStringAsFixed(2).replaceAll('.', ','));
+    final paid = charge.payments.any((p) => p.isPaid);
+    String? error;
+    final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+                  title: const Text('Editar cobrança'),
+                  content: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    TextField(
+                        controller: name,
+                        decoration: const InputDecoration(labelText: 'Nome')),
+                    TextField(
+                        controller: description,
+                        decoration:
+                            const InputDecoration(labelText: 'Descrição')),
+                    TextField(
+                        controller: amount,
+                        enabled: !paid,
+                        inputFormatters: [MoneyInputFormatter()],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                            labelText: 'Valor (R\$)',
+                            helperText: paid
+                                ? 'Não é possível alterar valores já pagos.'
+                                : null)),
+                    if (error != null)
+                      Text(error!, style: const TextStyle(color: Colors.red)),
+                  ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancelar')),
+                    TextButton(
+                        onPressed: () async {
+                          final value = double.tryParse(
+                              amount.text.trim().replaceAll(',', '.'));
+                          if (name.text.trim().isEmpty ||
+                              value == null ||
+                              value <= 0) {
+                            setDialogState(
+                                () => error = 'Informe nome e valor válido.');
+                            return;
+                          }
+                          try {
+                            await ref
+                                .read(paymentsDsProvider)
+                                .updateExtraCharge(widget.groupId, charge.id, {
+                              'name': name.text.trim(),
+                              'description': description.text.trim(),
+                              'amount': value
+                            });
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted)
+                              setDialogState(
+                                  () => error = 'Não foi possível salvar: $e');
+                          }
+                        },
+                        child: const Text('Salvar'))
+                  ],
+                )));
+    name.dispose();
+    description.dispose();
+    amount.dispose();
+    if (saved == true && mounted) widget.onRefresh();
+  }
 
   List<ExtraCharge> get _filtered => widget.charges
       .where((c) => c.year == widget.year && c.month == widget.month)
@@ -2081,6 +2161,7 @@ class _AdminExtraViewState extends State<_AdminExtraView> {
                       ? () => widget.onBulkSheet(context, c)
                       : null,
                   onCancel: () => widget.onCancel(context, c.id),
+                  onEdit: c.isCancelled ? null : () => _editCharge(c),
                   onEditPayment: (p) => widget.onOpenSheet(context, c, p),
                 )),
           ],
@@ -2400,6 +2481,7 @@ class _ChargeCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onBulkDiscount;
   final VoidCallback? onCancel;
+  final VoidCallback? onEdit;
   final void Function(ExtraChargePayment) onEditPayment;
 
   const _ChargeCard({
@@ -2411,6 +2493,7 @@ class _ChargeCard extends StatelessWidget {
     required this.onToggle,
     this.onBulkDiscount,
     this.onCancel,
+    this.onEdit,
     required this.onEditPayment,
   });
 
@@ -2511,6 +2594,11 @@ class _ChargeCard extends StatelessWidget {
                       ]),
                 ),
                 // Actions
+                if (onEdit != null)
+                  IconButton(
+                      tooltip: 'Editar cobrança',
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 18)),
                 if (onBulkDiscount != null)
                   _IconTextBtn(
                     icon: Icons.monetization_on_outlined,

@@ -15,6 +15,7 @@ class ExtraPaymentSheet extends StatefulWidget {
   final bool isAdmin;
   final Future<void> Function(Map<String, dynamic>) onSubmit;
   final VoidCallback onSaved;
+  final Future<void> Function()? onRemove;
 
   const ExtraPaymentSheet({
     super.key,
@@ -24,6 +25,7 @@ class ExtraPaymentSheet extends StatefulWidget {
     required this.isAdmin,
     required this.onSubmit,
     required this.onSaved,
+    this.onRemove,
   });
 
   @override
@@ -40,8 +42,8 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
   @override
   void initState() {
     super.initState();
-    _discCtrl =
-        TextEditingController(text: widget.payment.discount.toStringAsFixed(2));
+    _discCtrl = TextEditingController(
+        text: widget.payment.discount.toStringAsFixed(2).replaceAll('.', ','));
     _reasonCtrl =
         TextEditingController(text: widget.payment.discountReason ?? '');
   }
@@ -93,7 +95,8 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
       final dto = <String, dynamic>{'status': status};
 
       if (widget.isAdmin) {
-        dto['discount'] = double.tryParse(_discCtrl.text) ?? 0.0;
+        dto['discount'] =
+            double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0.0;
         final reason = _reasonCtrl.text.trim();
         if (reason.isNotEmpty) dto['discountReason'] = reason;
       }
@@ -119,6 +122,39 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
           backgroundColor: AppColors.rose500,
         ));
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _remove() async {
+    final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+              title: const Text('Retirar da cobrança?'),
+              content: const Text(
+                  'Esta pessoa deixará de ser cobrada. Nenhum pagamento será registrado no caixa.'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Cancelar')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Retirar'))
+              ],
+            ));
+    if (confirmed != true || !mounted) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onRemove!();
+      if (mounted) {
+        widget.onSaved();
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Erro ao retirar: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -190,6 +226,13 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
             }),
           ),
           const SizedBox(height: 24),
+          if (widget.isAdmin && !isPaid && widget.onRemove != null) ...[
+            TextButton.icon(
+                onPressed: _saving ? null : _remove,
+                icon: const Icon(Icons.person_remove_outlined),
+                label: const Text('Retirar da cobrança')),
+            const SizedBox(height: 8),
+          ],
           Row(children: [
             if (!isPaid)
               Expanded(

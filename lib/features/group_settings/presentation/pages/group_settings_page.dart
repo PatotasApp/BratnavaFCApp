@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../../../core/utils/money_input.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -443,11 +444,13 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
     _maxCtrl = TextEditingController(text: s.maxPlayers.toString());
     _prioritizeGoalkeepers = s.prioritizeGoalkeepers;
     _feeCtrl = TextEditingController(
-      text: s.monthlyFee != null ? s.monthlyFee!.toStringAsFixed(2) : '',
+      text: s.monthlyFee != null
+          ? s.monthlyFee!.toStringAsFixed(2).replaceAll('.', ',')
+          : '',
     );
     _goalkeeperFeeCtrl = TextEditingController(
       text: s.goalkeeperMonthlyFee != null
-          ? s.goalkeeperMonthlyFee!.toStringAsFixed(2)
+          ? s.goalkeeperMonthlyFee!.toStringAsFixed(2).replaceAll('.', ',')
           : '',
     );
     _daysOfWeek = s.defaultDaysOfWeek.toSet();
@@ -2061,7 +2064,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
               _labeledInput(
                 label: 'Mensalidade Jogador (R\$)',
                 ctrl: _feeCtrl,
-                hint: 'Ex: 50.00',
+                hint: 'Ex: 50,00',
                 isDark: isDark,
                 type: const TextInputType.numberWithOptions(decimal: true),
               ),
@@ -2288,7 +2291,7 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   _labeledInput(
                     label: 'Mensalidade Jogador (R\$)',
                     ctrl: _feeCtrl,
-                    hint: 'Ex: 50.00',
+                    hint: 'Ex: 50,00',
                     isDark: isDark,
                     type: const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -3389,8 +3392,12 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           const SizedBox(height: 5),
           TextField(
             controller: ctrl,
-            keyboardType: type,
-            inputFormatters: fmts,
+            keyboardType: type == const TextInputType.numberWithOptions(decimal: true)
+                ? TextInputType.number : type,
+            inputFormatters:
+                type == const TextInputType.numberWithOptions(decimal: true)
+                    ? [MoneyInputFormatter()]
+                    : fmts,
             onChanged: onChanged,
             style: TextStyle(
               fontSize: 13,

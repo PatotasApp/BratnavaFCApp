@@ -64,7 +64,7 @@ class _ClosePollSheetState extends State<ClosePollSheet> {
       'eventIcon': _icon.isNotEmpty ? _icon : null,
       'costType': _costType.isNotEmpty ? _costType : null,
       'costAmount': _amountCtrl.text.isNotEmpty
-          ? double.tryParse(_amountCtrl.text)
+          ? double.tryParse(_amountCtrl.text.replaceAll(',', '.'))
           : null,
     });
   }
