@@ -21,6 +21,7 @@ import '../../../members/presentation/providers/members_provider.dart';
 import '../../domain/entities/match_models.dart';
 import '../providers/match_provider.dart';
 import '../widgets/match_add_guest_sheet.dart';
+import '../widgets/match_guest_options_sheet.dart';
 import '../widgets/match_player_role_toggle.dart';
 
 class Step2AceitacaoPage extends ConsumerStatefulWidget {
@@ -42,8 +43,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
           .whereType<Map>()
           .where((p) =>
               p['isGuest'] == true &&
-              p['guestHasGroupAccess'] == true &&
-              p['userId'] != null &&
+              (p['userId'] == null || p['guestHasGroupAccess'] == true) &&
               p['status'] == 1)
           .toList();
       if (!mounted) return;
@@ -57,10 +57,10 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
           useSafeArea: true,
           builder: (ctx) => SafeArea(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const ListTile(title: Text('Convidar jogadores')),
+                const ListTile(title: Text('Convidados cadastrados')),
                 if (guests.isEmpty)
                   const ListTile(
-                      title: Text('Nenhum convidado com acesso à patota.')),
+                      title: Text('Nenhum convidado cadastrado disponível.')),
                 Flexible(
                     child: ListView.builder(
                         shrinkWrap: true,
@@ -85,9 +85,10 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                                 .refresh();
                                             if (mounted) {
                                               ScaffoldMessenger.of(context)
-                                                  .showSnackBar(const SnackBar(
-                                                      content: Text(
-                                                          'Convite enviado.')));
+                                                  .showSnackBar(SnackBar(
+                                                      content: Text(guest['userId'] == null
+                                                          ? 'Convidado incluído na partida.'
+                                                          : 'Convite enviado.')));
                                             }
                                           } catch (_) {
                                             if (ctx.mounted) {
@@ -311,6 +312,22 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     }
   }
 
+  Future<void> _showGuestOptions(String groupId, String? matchId, GroupIcons icons) async {
+    final choice = await showModalBottomSheet<MatchGuestChoice>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => MatchGuestOptionsSheet(
+        canChooseExisting: (matchId?.isNotEmpty ?? false) && groupId.isNotEmpty,
+      ),
+    );
+    if (!mounted) return;
+    if (choice == MatchGuestChoice.existing && matchId != null && matchId.isNotEmpty) {
+      await _inviteLinkedGuest(groupId, matchId);
+    } else if (choice == MatchGuestChoice.newGuest) {
+      await _addGuest(icons);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(matchNotifierProvider.select((state) => state.error),
@@ -386,24 +403,15 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                     widget.linkedPollStrip!,
                   ],
                   if (isAdmin) ...[
-                    if ((s.matchId ?? '').isNotEmpty && gid.isNotEmpty)
-                      SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _inviteLinkedGuest(gid, s.matchId!),
-                              icon: const Icon(Icons.send_outlined),
-                              label:
-                                  const Text('Convidar jogadores com conta'))),
                     const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
+                    SizedBox(
+                      width: double.infinity,
                       child: OutlinedButton.icon(
-                        key: const Key('add-match-guest-button'),
-                        onPressed: s.mutating ? null : () => _addGuest(icons),
+                        key: const Key('call-match-guests-button'),
+                        onPressed: s.mutating ? null : () => _showGuestOptions(gid, s.matchId, icons),
                         icon: const Icon(Icons.person_add_alt_1_outlined,
                             size: 17),
-                        label: const Text('Adicionar convidado'),
+                        label: const Text('Chamar convidados'),
                       ),
                     ),
                   ],
