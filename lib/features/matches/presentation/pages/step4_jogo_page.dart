@@ -574,7 +574,6 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
   late bool _isOwnGoal;
   late bool _choosingAssist;
   bool _saving = false;
-  bool _cleared = false;
 
   @override
   void initState() {
@@ -621,7 +620,6 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
 
   void _selectScorer(MatchPlayerInfo player) {
     setState(() {
-      _cleared = false;
       _scorerMpId = player.matchPlayerId;
       _assistMpId = null;
       _choosingAssist = true;
@@ -789,17 +787,7 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (_cleared && widget.editing)
-                Column(children: [
-                  Text('Autor não identificado',
-                      style: TextStyle(color: colors.onSurfaceVariant)),
-                  TextButton(
-                      onPressed: _saving
-                          ? null
-                          : () => setState(() => _cleared = false),
-                      child: const Text('Escolher autor')),
-                ])
-              else if (_choosingAssist && scorer != null)
+              if (_choosingAssist && scorer != null)
                 _AssistPicker(
                   scorer: scorer,
                   players: _assistPlayers,
@@ -856,7 +844,6 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                               _assistMpId = null;
                               _isOwnGoal = false;
                               _choosingAssist = false;
-                              _cleared = widget.editing;
                             }),
                     child: const Text('Limpar'),
                   ),
@@ -889,10 +876,12 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                   ),
                 ],
               ),
-              if (scorer == null && widget.onSkipScorer != null) ...[
+              if (scorer == null &&
+                  (widget.onSkipScorer != null ||
+                      widget.onClearAuthor != null)) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Sem jogador selecionado, o gol será salvo apenas no placar.',
+                  'Sem jogador selecionado, o gol será salvo sem autor.',
                   textAlign: TextAlign.right,
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
