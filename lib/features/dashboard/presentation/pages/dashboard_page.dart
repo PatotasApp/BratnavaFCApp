@@ -985,7 +985,7 @@ class _NextMatchBandState extends State<_NextMatchBand> {
             ),
           ],
           if (player?.isGuest == true &&
-              !player.hasMatchInvite &&
+              player?.hasMatchInvite != true &&
               (step == MatchStep.create || step == MatchStep.accept)) ...[
             const SizedBox(height: 12),
             Text('Aguardando convite para esta partida.',

@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart' show SharePlus, ShareParams, XFile;
+import 'package:share_plus/share_plus.dart' show Share, XFile;
 
 /// Compartilhar uma imagem gerada no app: copiar imagem e o menu do sistema.
 /// Copiar é nativo (MainActivity.kt e AppDelegate.swift, canal
@@ -56,9 +56,9 @@ class ImageShare {
   static Future<void> shareSystem(Uint8List png,
       {String name = 'patotasapp', String? text}) async {
     final file = await _save(png, name);
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(file.path, mimeType: 'image/png')],
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: 'image/png')],
       text: text,
-    ));
+    );
   }
 }
