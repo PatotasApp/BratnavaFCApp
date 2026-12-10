@@ -322,7 +322,7 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                             )
                             .then((_) {}),
                       ),
-                      if (_isAdmin) ...[
+                      ...[
                         const SizedBox(height: 12),
                         _LiveActionsPanel(
                           publishingType: _publishingReplayType,
@@ -352,13 +352,14 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                                   : _openQuickGoalSheet(allPlayers,
                                       creditedTeam: 2),
                           onJogada: () => _triggerReplay('Jogada'),
+                          canPublishPlay: _isAdmin,
                         ),
                         const SizedBox(height: 16),
                       ],
                       // Gols ao vivo: aparece sempre, mesmo vazio, para quem
                       // registra saber onde conferir e corrigir cada gol.
                       PrototypeSectionTitle(
-                        title: 'Gols identificados',
+                        title: 'Gols registrados',
                         count: '${s.goals.length}',
                       ),
                       const SizedBox(height: 8),
@@ -367,7 +368,7 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           child: Text(
                             _isAdmin
-                                ? 'Nenhum gol com autor informado. Se você pular o autor, o gol aparecerá somente no placar.'
+                                ? 'Nenhum gol registrado ainda.'
                                 : 'Nenhum gol registrado ainda.',
                             style: const TextStyle(
                                 fontSize: 13, color: AppColors.slate500),
@@ -385,13 +386,13 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                             icons: icons,
                             isAdmin: _isAdmin,
                             loading: s.mutating,
-                            onEdit: _isAdmin
+                            onEdit: _isAdmin && !g.goalId.startsWith('quick-')
                                 ? () => _openQuickGoalSheet(
                                       allPlayers,
                                       editingGoal: g,
                                     )
                                 : null,
-                            onRemove: _isAdmin
+                            onRemove: _isAdmin && !g.goalId.startsWith('quick-')
                                 ? () => ref
                                     .read(matchNotifierProvider.notifier)
                                     .removeGoal(g.goalId)
@@ -1082,6 +1083,7 @@ class _LiveActionsPanel extends StatelessWidget {
   final VoidCallback? onGolA;
   final VoidCallback? onGolB;
   final VoidCallback onJogada;
+  final bool canPublishPlay;
 
   const _LiveActionsPanel({
     required this.publishingType,
@@ -1095,6 +1097,7 @@ class _LiveActionsPanel extends StatelessWidget {
     required this.onGolA,
     required this.onGolB,
     required this.onJogada,
+    required this.canPublishPlay,
   });
 
   @override
@@ -1176,18 +1179,20 @@ class _LiveActionsPanel extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: _ReplayButton(
-                label: 'Jogada',
-                color: theme.colorScheme.primary,
-                loading: publishingType == 'Jogada',
-                disabled: disabled,
-                icon: Icons.videocam_rounded,
-                onPressed: onJogada,
+            if (canPublishPlay) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: _ReplayButton(
+                  label: 'Jogada',
+                  color: theme.colorScheme.primary,
+                  loading: publishingType == 'Jogada',
+                  disabled: disabled,
+                  icon: Icons.videocam_rounded,
+                  onPressed: onJogada,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

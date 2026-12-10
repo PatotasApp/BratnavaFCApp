@@ -222,7 +222,23 @@ class MatchNotifier extends StateNotifier<MatchState> {
                 (details['teamAGoals'] ?? details['TeamAGoals']) as int?,
             teamBGoals:
                 (details['teamBGoals'] ?? details['TeamBGoals']) as int?,
-            goals: _parseGoals(details['goals'] ?? details['Goals']),
+            goals: [
+              ..._parseGoals(details['goals'] ?? details['Goals']),
+              for (var i = 0;
+                  i <
+                      ((details['quickTeamAGoals'] ??
+                              details['QuickTeamAGoals']) as int? ??
+                          0);
+                  i++)
+                MatchGoal(goalId: 'quick-a-$i', team: 1, isOwnGoal: false),
+              for (var i = 0;
+                  i <
+                      ((details['quickTeamBGoals'] ??
+                              details['QuickTeamBGoals']) as int? ??
+                          0);
+                  i++)
+                MatchGoal(goalId: 'quick-b-$i', team: 2, isOwnGoal: false),
+            ],
           );
         }
       case MatchStep.post:
@@ -752,6 +768,14 @@ class MatchNotifier extends StateNotifier<MatchState> {
     state = state.copyWith(mutating: true);
     try {
       await _ds.startMatch(groupId, matchId);
+      // APIs anteriores ainda não iniciam o relógio junto com a partida.
+      try {
+        await _ds.updateClock(groupId, matchId, 'play');
+      } catch (_) {
+        state = state.copyWith(
+            error:
+                'Partida iniciada, mas não foi possível iniciar o cronômetro.');
+      }
       await _loadStepPayload(matchId, MatchStep.playing);
     } catch (e) {
       state = state.copyWith(

@@ -92,7 +92,7 @@ class GoalEntryRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          goal.scorerName ?? '—',
+                          goal.scorerName ?? 'Autor não identificado',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -162,7 +162,7 @@ class GoalEntryRow extends StatelessWidget {
               ),
             ),
             // Botões editar/remover (admin)
-            if (isAdmin)
+            if (isAdmin && (onEdit != null || onRemove != null))
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
