@@ -188,6 +188,7 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage>
         groupId: gid,
         row: row,
         month: month,
+        year: _year,
         isAdmin: isPaymentAdmin,
         onSubmit: (dto) {
           if (isPaymentAdmin) return _ds.upsertMonthly(gid, dto);
@@ -1410,8 +1411,12 @@ class _AdminMonthlyViewState extends State<_AdminMonthlyView> {
   Widget build(BuildContext context) {
     final gridAsync = widget.ref.watch(
         monthlyGridProvider((groupId: widget.groupId, year: widget.year)));
-    final currentMonth =
-        widget.year < DateTime.now().year ? 12 : DateTime.now().month;
+    final now = DateTime.now();
+    final currentMonth = widget.year < now.year
+        ? 12
+        : widget.year == now.year
+            ? now.month
+            : 0;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1558,7 +1563,10 @@ class _UserMonthlyView extends StatelessWidget {
             }
             final now = DateTime.now();
             final visibleMonths = row.months
-                .where((c) => year < now.year || c.month <= now.month)
+                .where((c) =>
+                    year < now.year ||
+                    (year == now.year && c.month <= now.month) ||
+                    c.isPaid)
                 .toList();
 
             return GridView.builder(
@@ -1677,6 +1685,8 @@ class _MonthlyGrid extends StatelessWidget {
 
     Widget monthCell(PlayerRow row, int month) {
       final cell = row.months.where((c) => c.month == month).firstOrNull;
+      final visibleCell =
+          month <= currentMonth || cell?.isPaid == true ? cell : null;
       return Container(
         width: monthColumnWidth,
         height: rowHeight,
@@ -1684,7 +1694,7 @@ class _MonthlyGrid extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: border)),
         ),
-        child: cell == null
+        child: visibleCell == null
             ? Text('—', style: TextStyle(fontSize: 12, color: txtMuted))
             : InkWell(
                 onTap: () => onTap(row, month),
@@ -1693,15 +1703,17 @@ class _MonthlyGrid extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: cell.isPaid ? AppColors.green100 : AppColors.rose50,
+                    color: visibleCell.isPaid
+                        ? AppColors.green100
+                        : AppColors.rose50,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    cell.isPaid
+                    visibleCell.isPaid
                         ? Icons.check_circle_rounded
                         : Icons.cancel_rounded,
                     size: 16,
-                    color: cell.isPaid
+                    color: visibleCell.isPaid
                         ? AppColors.primaryPressed
                         : AppColors.rose400,
                   ),

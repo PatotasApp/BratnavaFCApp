@@ -28,6 +28,7 @@ class MonthlyPaymentSheet extends StatefulWidget {
   final String groupId;
   final PlayerRow row;
   final int month;
+  final int year;
   final bool isAdmin;
   final Future<void> Function(Map<String, dynamic>) onSubmit;
   final VoidCallback onSaved;
@@ -37,6 +38,7 @@ class MonthlyPaymentSheet extends StatefulWidget {
     required this.groupId,
     required this.row,
     required this.month,
+    required this.year,
     required this.isAdmin,
     required this.onSubmit,
     required this.onSaved,
@@ -48,6 +50,7 @@ class MonthlyPaymentSheet extends StatefulWidget {
 
 class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
   late final TextEditingController _discCtrl;
+  late final TextEditingController _amountCtrl;
   late final TextEditingController _reasonCtrl;
   String? _pickedPath;
   String? _pickedName;
@@ -59,14 +62,17 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
   @override
   void initState() {
     super.initState();
-    _discCtrl =
-        TextEditingController(text: (_cell?.discount ?? 0).toStringAsFixed(2).replaceAll('.', ','));
+    _discCtrl = TextEditingController(
+        text: (_cell?.discount ?? 0).toStringAsFixed(2).replaceAll('.', ','));
+    _amountCtrl = TextEditingController(
+        text: (_cell?.amount ?? 0).toStringAsFixed(2).replaceAll('.', ','));
     _reasonCtrl = TextEditingController(text: _cell?.discountReason ?? '');
   }
 
   @override
   void dispose() {
     _discCtrl.dispose();
+    _amountCtrl.dispose();
     _reasonCtrl.dispose();
     super.dispose();
   }
@@ -110,13 +116,27 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
     try {
       final dto = <String, dynamic>{
         'playerId': widget.row.playerId,
-        'year': DateTime.now().year,
+        'year': widget.year,
         'month': widget.month,
         'status': status,
       };
 
       if (widget.isAdmin) {
-        dto['discount'] = double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '.'));
+        final discount = double.tryParse(_discCtrl.text.replaceAll(',', '.'));
+        if (amount == null ||
+            amount < 0 ||
+            discount == null ||
+            discount < (_cell?.discount ?? 0)) {
+          throw const FormatException(
+              'Informe um valor válido. Não é possível reduzir o desconto existente.');
+        }
+        if (amount != (_cell?.amount ?? 0)) {
+          dto['amount'] = amount;
+          dto['expectedAmount'] = _cell?.amount ?? 0;
+        }
+        final additionalDiscount = discount - (_cell?.discount ?? 0);
+        if (additionalDiscount > 0) dto['discount'] = additionalDiscount;
         final reason = _reasonCtrl.text.trim();
         if (reason.isNotEmpty) dto['discountReason'] = reason;
       }
@@ -195,7 +215,19 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
                 color: isDark ? AppColors.slate400 : AppColors.slate500),
           ),
           const SizedBox(height: 20),
-          if (widget.isAdmin) ...[
+          if (widget.isAdmin && !isPaid) ...[
+            FieldLabel('Valor da mensalidade (R\$)', isDark),
+            const SizedBox(height: 6),
+            SheetField(
+              controller: _amountCtrl,
+              isDark: isDark,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[\d.,]'))
+              ],
+            ),
+            const SizedBox(height: 12),
             FieldLabel('Desconto (R\$)', isDark),
             const SizedBox(height: 6),
             SheetField(
@@ -213,6 +245,14 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
             SheetField(
                 controller: _reasonCtrl, isDark: isDark, hint: 'Opcional'),
             const SizedBox(height: 20),
+          ],
+          if (widget.isAdmin && isPaid) ...[
+            Text(
+                'Valor e desconto não podem ser alterados enquanto a mensalidade estiver paga.',
+                style: TextStyle(
+                    color: isDark ? AppColors.slate300 : AppColors.slate600,
+                    fontSize: 12)),
+            const SizedBox(height: 16),
           ],
           FieldLabel('Comprovante (opcional)', isDark),
           const SizedBox(height: 6),
@@ -248,6 +288,16 @@ class _MonthlyPaymentSheetState extends State<MonthlyPaymentSheet> {
                   onTap: () => _submit(0),
                 ),
               ),
+            if (isPaid && widget.isAdmin) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlineBtn(
+                  label: 'Salvar',
+                  isDark: isDark,
+                  onTap: _saving ? null : () => _submit(1),
+                ),
+              ),
+            ],
             if (!isPaid && widget.isAdmin) ...[
               const SizedBox(width: 8),
               Expanded(

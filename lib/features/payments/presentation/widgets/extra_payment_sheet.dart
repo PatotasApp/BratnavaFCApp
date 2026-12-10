@@ -95,8 +95,13 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
       final dto = <String, dynamic>{'status': status};
 
       if (widget.isAdmin) {
-        dto['discount'] =
-            double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0.0;
+        final discount = double.tryParse(_discCtrl.text.replaceAll(',', '.'));
+        if (discount == null || discount < widget.payment.discount) {
+          throw const FormatException(
+              'Informe um desconto válido. Não é possível reduzir o desconto existente.');
+        }
+        final additionalDiscount = discount - widget.payment.discount;
+        if (additionalDiscount > 0) dto['discount'] = additionalDiscount;
         final reason = _reasonCtrl.text.trim();
         if (reason.isNotEmpty) dto['discountReason'] = reason;
       }
@@ -194,7 +199,7 @@ class _ExtraPaymentSheetState extends State<ExtraPaymentSheet> {
                 color: isDark ? AppColors.slate400 : AppColors.slate500),
           ),
           const SizedBox(height: 20),
-          if (widget.isAdmin) ...[
+          if (widget.isAdmin && !isPaid) ...[
             FieldLabel('Desconto (R\$)', isDark),
             const SizedBox(height: 6),
             SheetField(
