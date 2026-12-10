@@ -876,6 +876,23 @@ class MatchNotifier extends StateNotifier<MatchState> {
     }
   }
 
+  Future<bool> clearGoalAuthor(String goalId) async {
+    final matchId = state.matchId;
+    if (matchId == null || state.mutating) return false;
+    state = state.copyWith(mutating: true, error: null);
+    try {
+      await _ds.clearGoalAuthor(groupId, matchId, goalId);
+      await refresh();
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+          error: extractDioError(e, 'Falha ao remover autor do gol.'));
+      return false;
+    } finally {
+      state = state.copyWith(mutating: false);
+    }
+  }
+
   Future<void> removeGoal(String goalId) async {
     final matchId = state.matchId;
     if (matchId == null) return;

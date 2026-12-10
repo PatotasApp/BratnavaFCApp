@@ -10,6 +10,8 @@ class DelayedMatches extends MatchRemoteDataSource {
   DelayedMatches() : super(Dio());
   final firstHeader = Completer<Map<String, dynamic>?>();
   String? recordedMatch;
+  String? clearedGoal;
+  bool failClear = false;
   @override
   Future<List<MatchHeaderDto>> fetchUpcomingMatches(String groupId) async => [
         for (final id in ['primeira', 'segunda'])
@@ -45,9 +47,32 @@ class DelayedMatches extends MatchRemoteDataSource {
       String groupId, String matchId, Map<String, dynamic> dto) async {
     recordedMatch = matchId;
   }
+
+  @override
+  Future<void> clearGoalAuthor(
+      String groupId, String matchId, String goalId) async {
+    if (failClear) throw StateError('Falha');
+    recordedMatch = matchId;
+    clearedGoal = goalId;
+  }
 }
 
 void main() {
+  test('limpar autor usa a partida selecionada e informa falha ao salvar',
+      () async {
+    final ds = DelayedMatches();
+    ds.firstHeader.complete({'matchId': 'primeira', 'stepKey': 'playing'});
+    final notifier = MatchNotifier(ds, 'grupo', true);
+    addTearDown(notifier.dispose);
+    await notifier.loadUpcoming();
+    await notifier.selectMatch(1);
+    expect(await notifier.clearGoalAuthor('gol-1'), isTrue);
+    expect(ds.recordedMatch, 'segunda');
+    expect(ds.clearedGoal, 'gol-1');
+    ds.failClear = true;
+    expect(await notifier.clearGoalAuthor('gol-2'), isFalse);
+    expect(ds.clearedGoal, 'gol-1');
+  });
   test('gols sem autor mantêm horário e não duplicam o contador', () {
     const recorded = MatchGoal(
         goalId: 'quick-id-abc', team: 1, time: '16:30', isOwnGoal: false);

@@ -200,6 +200,19 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
 
     if (!mounted) return;
     final match = ref.read(matchNotifierProvider);
+    final author = editingGoal == null
+        ? null
+        : players
+            .where((p) =>
+                (editingGoal.scorerMatchPlayerId != null &&
+                    p.matchPlayerId == editingGoal.scorerMatchPlayerId) ||
+                (editingGoal.scorerPlayerId != null &&
+                    p.playerId == editingGoal.scorerPlayerId))
+            .firstOrNull;
+    final authorTeam = author?.team;
+    final editingTeam = authorTeam == 1 || authorTeam == 2
+        ? (editingGoal!.isOwnGoal ? (authorTeam == 1 ? 2 : 1) : authorTeam)
+        : null;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -212,7 +225,7 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
         initialAssistMpId: _assistMpId,
         initialOwnGoal: _isOwnGoal,
         editing: editingGoal != null,
-        creditedTeam: creditedTeam,
+        creditedTeam: creditedTeam ?? editingTeam,
         teamAName: match.teamAColor?.name ?? 'Time A',
         teamBName: match.teamBColor?.name ?? 'Time B',
         teamAColor: match.teamAColor?.color ?? AppColors.infoLight,
@@ -261,6 +274,19 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                     showFeedback: false,
                     eventTime: clickedAt,
                   ),
+        onClearAuthor: editingGoal == null
+            ? null
+            : () {
+                if (ref.read(matchNotifierProvider).matchId != match.matchId) {
+                  return Future.value(false);
+                }
+                if (editingGoal.goalId.startsWith('quick-')) {
+                  return Future.value(true);
+                }
+                return ref
+                    .read(matchNotifierProvider.notifier)
+                    .clearGoalAuthor(editingGoal.goalId);
+              },
       ),
     );
   }
@@ -518,6 +544,7 @@ class _QuickGoalSheet extends StatefulWidget {
     bool isOwnGoal,
   ) onSave;
   final Future<bool> Function()? onSkipScorer;
+  final Future<bool> Function()? onClearAuthor;
 
   const _QuickGoalSheet({
     required this.players,
@@ -534,6 +561,7 @@ class _QuickGoalSheet extends StatefulWidget {
     required this.teamBColor,
     required this.onSave,
     required this.onSkipScorer,
+    required this.onClearAuthor,
   });
 
   @override
@@ -546,6 +574,7 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
   late bool _isOwnGoal;
   late bool _choosingAssist;
   bool _saving = false;
+  bool _cleared = false;
 
   @override
   void initState() {
@@ -592,6 +621,7 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
 
   void _selectScorer(MatchPlayerInfo player) {
     setState(() {
+      _cleared = false;
       _scorerMpId = player.matchPlayerId;
       _assistMpId = null;
       _choosingAssist = true;
@@ -600,7 +630,25 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
 
   Future<void> _save([MatchPlayerInfo? assist]) async {
     final scorer = _scorer;
-    if (scorer == null) return;
+    if (scorer == null) {
+      final clearAuthor = widget.onClearAuthor;
+      if (clearAuthor == null) return;
+      setState(() => _saving = true);
+      try {
+        final saved = await clearAuthor();
+        if (!mounted) return;
+        if (saved) {
+          Navigator.of(context).pop();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content:
+                  Text('Não foi possível salvar o gol. Tente novamente.')));
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     final selectedAssist = assist ??
         widget.players
             .where((player) => player.matchPlayerId == _assistMpId)
@@ -741,7 +789,17 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                 ),
               ),
               const SizedBox(height: 10),
-              if (_choosingAssist && scorer != null)
+              if (_cleared && widget.editing)
+                Column(children: [
+                  Text('Autor não identificado',
+                      style: TextStyle(color: colors.onSurfaceVariant)),
+                  TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => setState(() => _cleared = false),
+                      child: const Text('Escolher autor')),
+                ])
+              else if (_choosingAssist && scorer != null)
                 _AssistPicker(
                   scorer: scorer,
                   players: _assistPlayers,
@@ -798,6 +856,7 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                               _assistMpId = null;
                               _isOwnGoal = false;
                               _choosingAssist = false;
+                              _cleared = widget.editing;
                             }),
                     child: const Text('Limpar'),
                   ),
@@ -810,9 +869,13 @@ class _QuickGoalSheetState extends State<_QuickGoalSheet> {
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: _saving ||
-                            (scorer == null && widget.onSkipScorer == null)
+                            (scorer == null &&
+                                widget.onSkipScorer == null &&
+                                widget.onClearAuthor == null)
                         ? null
-                        : () => scorer == null ? _skipScorer() : _save(),
+                        : () => scorer == null && !widget.editing
+                            ? _skipScorer()
+                            : _save(),
                     icon: _saving
                         ? const SizedBox.square(
                             dimension: 16,
