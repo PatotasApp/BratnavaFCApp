@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/presentation/widgets/avatar_widget.dart';
+import '../../../../shared/presentation/widgets/input_suffix_button.dart';
 import '../../../auth/domain/entities/account.dart';
 import '../../../auth/presentation/providers/account_store.dart';
 import '../../domain/entities/app_user.dart';
@@ -109,7 +110,8 @@ class _AdminUsersPageState extends ConsumerState<_AdminUsersPage> {
                     size: 20,
                   ),
                   suffixIcon: _query.isNotEmpty
-                      ? IconButton(
+                      ? InputSuffixButton(
+                          tooltip: 'Limpar pesquisa',
                           icon: Icon(
                             Icons.clear_rounded,
                             color: isDark
