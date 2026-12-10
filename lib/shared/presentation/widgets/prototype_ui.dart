@@ -419,6 +419,7 @@ class PrototypeIconBox extends StatelessWidget {
 class PrototypeMenuTile extends StatelessWidget {
   final Widget icon;
   final String title;
+  final String? badgeLabel;
 
   /// Opcional: sem ele o tile fica com uma linha só.
   final String? subtitle;
@@ -430,6 +431,7 @@ class PrototypeMenuTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
+    this.badgeLabel,
     this.subtitle,
     required this.onTap,
     this.badgeCount = 0,
@@ -460,7 +462,25 @@ class PrototypeMenuTile extends StatelessWidget {
                 padding: const EdgeInsets.all(9),
                 child: Row(
                   children: [
-                    PrototypeIconBox(icon: icon),
+                    Stack(clipBehavior: Clip.none, children: [
+                      PrototypeIconBox(icon: icon),
+                      if (badgeLabel != null)
+                        Positioned(
+                            right: -8,
+                            top: -6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 4, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  borderRadius: BorderRadius.circular(6)),
+                              child: Text(badgeLabel!,
+                                  style: TextStyle(
+                                      color: theme.colorScheme.onPrimary,
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.w800)),
+                            )),
+                    ]),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Column(
