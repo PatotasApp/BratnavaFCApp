@@ -255,20 +255,19 @@ class _AdminHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.onDark.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.onDark.withValues(alpha: 0.15),
+              ExcludeSemantics(
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppColors.onDark.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
                   ),
-                ),
-                child: const Icon(
-                  Icons.manage_accounts_rounded,
-                  size: 24,
-                  color: AppColors.onDark,
+                  child: const Icon(
+                    Icons.manage_accounts_rounded,
+                    size: 19,
+                    color: AppColors.onDark,
+                  ),
                 ),
               ),
               const SizedBox(width: 14),
