@@ -2,7 +2,6 @@ const shellAdminOnlyMenuPaths = <String>{
   '/app/birthdays',
   '/app/team-builder',
   '/app/settings',
-  '/app/conquistas',
   '/app/applicants',
 };
 
@@ -35,6 +34,7 @@ String? guestOnlyRedirect({
     '/app/account',
     '/app/theme',
     '/app/retrospectiva',
+    '/app/conquistas',
   };
   if (allowedPaths.contains(location) ||
       location.startsWith('/app/guest-match/')) {
@@ -61,7 +61,6 @@ bool isShellMenuItemVisible({
       !isAdmin &&
       const {
         '/app/visual-stats',
-        '/app/conquistas',
         '/app/calendar',
         '/app/absences',
         '/app/polls/votes',

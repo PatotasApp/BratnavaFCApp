@@ -16,6 +16,7 @@ import '../../../notifications/presentation/providers/notifications_provider.dar
 import '../../../groups/presentation/providers/group_invites_provider.dart';
 import '../../../groups/presentation/providers/ratings_alert_provider.dart';
 import '../../../retrospective/presentation/providers/retrospective_provider.dart';
+import '../../../conquistas/presentation/providers/conquistas_provider.dart';
 import '../../domain/shell_navigation_policy.dart';
 import '../widgets/app_top_bar.dart';
 
@@ -105,6 +106,7 @@ class _ShellPageState extends ConsumerState<ShellPage>
     ref.invalidate(myGroupInvitesProvider);
     ref.invalidate(myGroupInviteCountProvider);
     ref.invalidate(retrospectiveGroupsProvider);
+    ref.invalidate(conquistasGroupsProvider);
     final groupId = ref.read(accountStoreProvider).activeAccount?.activeGroupId;
     if (groupId != null && groupId.isNotEmpty) {
       ref.invalidate(retrospectiveAccessProvider(groupId));
@@ -128,9 +130,17 @@ class _ShellPageState extends ConsumerState<ShellPage>
     final guestHasRetrospective = guestOnly &&
         (ref.watch(retrospectiveGroupsProvider).valueOrNull?.isNotEmpty ??
             false);
+    final guestHasConquistas = guestOnly &&
+        (ref.watch(conquistasGroupsProvider).valueOrNull?.isNotEmpty ?? false);
     final tabs = guestOnly
         ? [
             _guestTabs[0],
+            if (guestHasConquistas)
+              const _TabItem(
+                  icon: Icons.emoji_events_outlined,
+                  activeIcon: Icons.emoji_events,
+                  label: 'Conquistas',
+                  path: '/app/conquistas'),
             if (guestHasRetrospective)
               const _TabItem(
                   icon: Icons.auto_awesome_outlined,
@@ -144,9 +154,11 @@ class _ShellPageState extends ConsumerState<ShellPage>
     final selected = guestOnly
         ? (location == '/app/account' || location == '/app/theme'
             ? tabs.length - 1
-            : location == '/app/retrospectiva' && guestHasRetrospective
+            : location == '/app/conquistas' && guestHasConquistas
                 ? 1
-                : 0)
+                : location == '/app/retrospectiva' && guestHasRetrospective
+                    ? (guestHasConquistas ? 2 : 1)
+                    : 0)
         : _selectedIndex(context);
     // Key forces full widget subtree recreation on account switch, clearing
     // any widget-local state (timers, refresh flags) from the previous account.
