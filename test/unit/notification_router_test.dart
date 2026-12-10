@@ -8,28 +8,6 @@ void main() {
         '/app/championships/c-1');
   });
   group('notificationRoute', () {
-    test('direciona os novos avisos ao contexto adequado', () {
-      for (final type in [
-        'championship_updated',
-        'championship_cancelled',
-        'championship_teams',
-        'championship_started',
-        'championship_finished'
-      ]) {
-        expect(notificationRoute(type, {'championshipId': 'c-1'}),
-            '/app/championships/c-1');
-      }
-      expect(notificationRoute('match_changed', {'matchId': 'm-1'}),
-          '/app/matches?matchId=m-1');
-      expect(notificationRoute('match_cancelled', const {}), '/app/matches');
-      expect(notificationRoute('event_updated', const {}), '/app/calendar');
-      expect(notificationRoute('group_invite_cancelled', const {}),
-          '/app/invites');
-      expect(
-          notificationRoute('group_invite_rejected', const {}), '/app/groups');
-      expect(notificationRoute('admin_removed', const {}), '/app/groups');
-      expect(notificationRoute('financeiro_removed', const {}), '/app/groups');
-    });
     test('abre a partida relacionada', () {
       expect(
         notificationRoute('attendance_confirmed', {'matchId': 'match-1'}),

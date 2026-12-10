@@ -13,11 +13,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
 
   switch (type) {
     case 'championship_invite':
-    case 'championship_updated':
-    case 'championship_cancelled':
-    case 'championship_teams':
-    case 'championship_started':
-    case 'championship_finished':
       final championshipId = data['championshipId'] as String?;
       return _ok(championshipId)
           ? '/app/championships/$championshipId'
@@ -25,8 +20,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
     // ── Partidas ──────────────────────────────────────────────────────────
 
     case 'match_invite':
-    case 'match_changed':
-    case 'match_cancelled':
     case 'match_invite_reminder':
     case 'match_started':
     case 'teams_assigned':
@@ -82,7 +75,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
     // ── Calendário ────────────────────────────────────────────────────────
 
     case 'event_created':
-    case 'event_updated':
     case 'event_deleted':
     case 'event_reminder':
       return '/app/calendar';
@@ -102,7 +94,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
     // ── Grupo / membros ───────────────────────────────────────────────────
 
     case 'group_invite':
-    case 'group_invite_cancelled':
       return '/app/invites';
 
     case 'player_left':
@@ -110,9 +101,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
     case 'player_removed_self':
     case 'promoted_admin':
     case 'promoted_financeiro':
-    case 'admin_removed':
-    case 'financeiro_removed':
-    case 'group_invite_rejected':
     case 'invite_accepted':
       return '/app/groups';
 
@@ -140,9 +128,6 @@ String notificationRoute(String type, Map<String, dynamic> data) {
     case 'admin_notification':
     case 'admin_broadcast':
     case 'content_report':
-    case 'report_resolved':
-    case 'crm_lead_assigned':
-    case 'crm_lead_reminder':
     case 'generic':
       return '/app';
 

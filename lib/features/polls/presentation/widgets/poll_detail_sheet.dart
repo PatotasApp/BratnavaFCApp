@@ -16,7 +16,6 @@ import '../../domain/entities/poll_detail.dart';
 import '../providers/polls_provider.dart';
 import 'close_poll_sheet.dart';
 import 'admin_multi_vote_picker.dart';
-import 'poll_option_image.dart';
 import 'admin_panel_header.dart';
 import 'admin_response_row.dart';
 import '../../../../core/share/share_links.dart';
@@ -141,8 +140,7 @@ class _PollDetailSheetState extends ConsumerState<PollDetailSheet>
     setState(() => _saving = true);
     try {
       final updated =
-          (await _ds.castVote(widget.groupId, _poll.id, _selected.toList()))
-              .preserveOptionImagesFrom(_poll);
+          await _ds.castVote(widget.groupId, _poll.id, _selected.toList());
       setState(() => _poll = updated);
       widget.onUpdated(updated);
     } catch (e) {
@@ -155,8 +153,7 @@ class _PollDetailSheetState extends ConsumerState<PollDetailSheet>
   Future<void> _removeVote() async {
     setState(() => _saving = true);
     try {
-      final updated = (await _ds.removeVote(widget.groupId, _poll.id))
-          .preserveOptionImagesFrom(_poll);
+      final updated = await _ds.removeVote(widget.groupId, _poll.id);
       setState(() {
         _poll = updated;
         _selected.clear();
@@ -203,14 +200,13 @@ class _PollDetailSheetState extends ConsumerState<PollDetailSheet>
     if (_optTextCtrl.text.trim().isEmpty) return;
     setState(() => _saving = true);
     try {
-      await _ds.addOption(widget.groupId, _poll.id, {
+      final updated = await _ds.addOption(widget.groupId, _poll.id, {
         'text': _optTextCtrl.text.trim(),
         'description': _optDescCtrl.text.trim().isNotEmpty
             ? _optDescCtrl.text.trim()
             : null,
-        'images': _optImageB64 == null ? <String>[] : [_optImageB64!],
+        'imageUrl': _optImageB64,
       });
-      final updated = await _ds.getPoll(widget.groupId, _poll.id);
       setState(() {
         _poll = updated;
         _optTextCtrl.clear();
@@ -241,9 +237,8 @@ class _PollDetailSheetState extends ConsumerState<PollDetailSheet>
   Future<void> _adminVote(String playerId, List<String> optionIds) async {
     setState(() => _saving = true);
     try {
-      final updated = (await _ds.adminCastVote(
-              widget.groupId, _poll.id, playerId, optionIds))
-          .preserveOptionImagesFrom(_poll);
+      final updated = await _ds.adminCastVote(
+          widget.groupId, _poll.id, playerId, optionIds);
       setState(() => _poll = updated);
       widget.onUpdated(updated);
     } catch (e) {
@@ -738,11 +733,16 @@ class _OptionTile extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  for (final image in opt.images) ...[
+                  if (opt.imageUrl != null) ...[
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child:
-                          PollOptionImage(source: image, width: 44, height: 44),
+                      child: Image.network(opt.imageUrl!,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.broken_image_outlined,
+                              size: 44)),
                     ),
                     const SizedBox(width: 10),
                   ],
@@ -767,38 +767,6 @@ class _OptionTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (opt.images.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Visualizar imagens',
-                      icon: const Icon(Icons.visibility_outlined, size: 20),
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (context) => Dialog(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: IconButton(
-                                    tooltip: 'Fechar',
-                                    icon: const Icon(Icons.close),
-                                    onPressed: () => Navigator.pop(context))),
-                            Flexible(
-                                child: SingleChildScrollView(
-                                    child: Column(
-                              children: [
-                                for (final image in opt.images)
-                                  Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: InteractiveViewer(
-                                          child: PollOptionImage(
-                                              source: image,
-                                              fit: BoxFit.contain)))
-                              ],
-                            ))),
-                          ]),
-                        ),
-                      ),
-                    ),
                   if (total > 0)
                     Text('${opt.voteCount} (${(pct * 100).round()}%)',
                         style: TextStyle(
@@ -1252,67 +1220,38 @@ class _OptionsTab extends StatelessWidget {
             ),
           ),
           const Divider(height: 24),
-          Text('Gerenciar votação',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.slate200 : AppColors.slate700)),
+          Text('Gerenciar votação', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: isDark ? AppColors.slate200 : AppColors.slate700)),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(
-                child: _action(
-                    poll.isOpen ? 'Encerrar' : 'Reabrir',
-                    poll.isOpen ? Icons.lock_outline : Icons.lock_open,
-                    poll.isOpen ? onClose : onReopen)),
+            Expanded(child: _action(poll.isOpen ? 'Encerrar' : 'Reabrir', poll.isOpen ? Icons.lock_outline : Icons.lock_open, poll.isOpen ? onClose : onReopen)),
             const SizedBox(width: 8),
-            Expanded(
-                child: _action(
-                    poll.deadlineDate != null
-                        ? 'Alterar prazo'
-                        : 'Definir prazo',
-                    Icons.calendar_today_outlined,
-                    onUpdateDeadline)),
+            Expanded(child: _action(poll.deadlineDate != null ? 'Alterar prazo' : 'Definir prazo', Icons.calendar_today_outlined, onUpdateDeadline)),
           ]),
           if (onClearDeadline != null) ...[
             const SizedBox(height: 8),
-            SizedBox(
-                width: double.infinity,
-                child: _action('Remover prazo', Icons.event_busy_outlined,
-                    onClearDeadline!)),
+            SizedBox(width: double.infinity, child: _action('Remover prazo', Icons.event_busy_outlined, onClearDeadline!)),
           ],
           const SizedBox(height: 8),
-          SizedBox(
-              width: double.infinity,
-              child: _action('Excluir votação', Icons.delete_outline, onDelete,
-                  danger: true)),
+          SizedBox(width: double.infinity, child: _action('Excluir votação', Icons.delete_outline, onDelete, danger: true)),
         ],
       ),
     );
   }
+  Widget _action(String label, IconData icon, VoidCallback callback, {bool danger = false}) => OutlinedButton.icon(
+    onPressed: saving ? null : callback,
+    icon: Icon(icon, size: 16),
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      foregroundColor: danger ? AppColors.prototypeDanger : (isDark ? AppColors.slate200 : AppColors.slate700),
+      backgroundColor: isDark ? AppColors.slate900 : AppColors.onDark,
+      side: BorderSide(color: danger ? AppColors.prototypeDanger.withValues(alpha: .6) : (isDark ? AppColors.slate600 : AppColors.slate300)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  );
 
-  Widget _action(String label, IconData icon, VoidCallback callback,
-          {bool danger = false}) =>
-      OutlinedButton.icon(
-        onPressed: saving ? null : callback,
-        icon: Icon(icon, size: 16),
-        label:
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 48),
-          foregroundColor: danger
-              ? AppColors.prototypeDanger
-              : (isDark ? AppColors.slate200 : AppColors.slate700),
-          backgroundColor: isDark ? AppColors.slate900 : AppColors.onDark,
-          side: BorderSide(
-              color: danger
-                  ? AppColors.prototypeDanger.withValues(alpha: .6)
-                  : (isDark ? AppColors.slate600 : AppColors.slate300)),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-      );
 }
 
 class _ResultTab extends StatelessWidget {

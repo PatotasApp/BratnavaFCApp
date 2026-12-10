@@ -316,7 +316,6 @@ class PushService {
   bool _requiresActiveGroup(String type) => switch (type) {
         // O usuário ainda não pertence à patota nestes fluxos.
         'group_invite' ||
-        'group_invite_cancelled' ||
         'match_application_invite' ||
         'match_application_closed' ||
         'match_application_rejected' =>
