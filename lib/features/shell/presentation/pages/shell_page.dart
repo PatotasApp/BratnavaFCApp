@@ -584,25 +584,15 @@ class _MoreSheet extends ConsumerWidget {
                                 SizedBox(
                                   width: itemWidth,
                                   child: PrototypeMenuTile(
-                                    icon: item.path == '/app/groups' &&
+                                    icon: Icon(item.icon),
+                                    badgeIcon: item.path == '/app/groups' &&
                                             hasIncompleteRatings
-                                        ? Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                                Icon(item.icon),
-                                                Positioned(
-                                                  right: -6,
-                                                  top: -6,
-                                                  child: const Icon(
-                                                    Icons.warning_rounded,
-                                                    size: 15,
-                                                    color: AppColors.amber500,
-                                                    semanticLabel:
-                                                        'Avaliações incompletas',
-                                                  ),
-                                                ),
-                                              ])
-                                        : Icon(item.icon),
+                                        ? const Icon(Icons.warning_rounded,
+                                            size: 15,
+                                            color: AppColors.amber500,
+                                            semanticLabel:
+                                                'Avaliações incompletas')
+                                        : null,
                                     title: item.label,
                                     badgeLabel:
                                         item.path == '/app/retrospectiva'

@@ -420,6 +420,7 @@ class PrototypeMenuTile extends StatelessWidget {
   final Widget icon;
   final String title;
   final String? badgeLabel;
+  final Widget? badgeIcon;
 
   /// Opcional: sem ele o tile fica com uma linha só.
   final String? subtitle;
@@ -432,6 +433,7 @@ class PrototypeMenuTile extends StatelessWidget {
     required this.icon,
     required this.title,
     this.badgeLabel,
+    this.badgeIcon,
     this.subtitle,
     required this.onTap,
     this.badgeCount = 0,
@@ -464,6 +466,8 @@ class PrototypeMenuTile extends StatelessWidget {
                   children: [
                     Stack(clipBehavior: Clip.none, children: [
                       PrototypeIconBox(icon: icon),
+                      if (badgeIcon != null)
+                        Positioned(right: -8, top: -6, child: badgeIcon!),
                       if (badgeLabel != null)
                         Positioned(
                             right: -8,

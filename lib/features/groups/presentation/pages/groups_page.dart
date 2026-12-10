@@ -1753,15 +1753,14 @@ class _GroupContentState extends State<_GroupContent> {
     final onEditRatings = widget.onEditRatings;
     final roleLabels = widget.roleLabels;
     final incompleteRatings = activePlayers
-            .where((p) => p.isGoalkeeper
-                ? p.footworkRating == null ||
-                    p.reflexRating == null ||
-                    p.positioningRating == null
-                : p.overallRating == null ||
-                    p.attackRating == null ||
-                    p.defenseRating == null)
-            .length +
-        guestPlayers.where((p) => p.guestStarRating == null).length;
+        .where((p) => p.isGoalkeeper
+            ? p.footworkRating == null ||
+                p.reflexRating == null ||
+                p.positioningRating == null
+            : p.overallRating == null ||
+                p.attackRating == null ||
+                p.defenseRating == null)
+        .length;
 
     if (groupError != null) {
       return Container(
@@ -1905,7 +1904,7 @@ class _GroupContentState extends State<_GroupContent> {
               const SizedBox(width: 8),
               Expanded(
                   child: Text(
-                      '$incompleteRatings ${incompleteRatings == 1 ? 'jogador tem avaliação incompleta' : 'jogadores têm avaliações incompletas'}. As notas ajudam a equilibrar os times; dados ausentes são estimados no sorteio.',
+                      '$incompleteRatings ${incompleteRatings == 1 ? 'mensalista tem avaliação incompleta' : 'mensalistas têm avaliações incompletas'}. As notas ajudam a equilibrar os times; dados ausentes são estimados no sorteio.',
                       style: Theme.of(context).textTheme.bodySmall)),
             ]),
             const SizedBox(height: 12),

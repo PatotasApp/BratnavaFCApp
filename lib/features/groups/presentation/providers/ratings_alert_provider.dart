@@ -4,7 +4,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 
 bool playerHasIncompleteRatings(Map<String, dynamic> player) {
   if ((player['status'] as int? ?? 1) != 1) return false;
-  if (player['isGuest'] == true) return player['guestStarRating'] == null;
+  if (player['isGuest'] == true) return false;
   final fields = player['isGoalkeeper'] == true
       ? ['footworkRating', 'reflexRating', 'positioningRating']
       : ['overallRating', 'attackRating', 'defenseRating'];

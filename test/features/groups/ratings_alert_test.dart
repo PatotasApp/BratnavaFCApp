@@ -27,7 +27,7 @@ void main() {
         playerHasIncompleteRatings(
             {'status': 1, 'isGuest': true, 'guestStarRating': 4}),
         isFalse);
-    expect(playerHasIncompleteRatings({'status': 1, 'isGuest': true}), isTrue);
+    expect(playerHasIncompleteRatings({'status': 1, 'isGuest': true}), isFalse);
     expect(playerHasIncompleteRatings({'status': 0}), isFalse);
   });
 }
