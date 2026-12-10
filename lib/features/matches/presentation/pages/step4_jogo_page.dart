@@ -127,11 +127,12 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
     if (_publishingReplayType != null) return false;
     setState(() => _publishingReplayType = eventType);
     try {
-      final published = await ref
-          .read(matchNotifierProvider.notifier)
-          .publishEvent(eventType,
-              eventTime: eventTime ?? DateTime.now().toUtc(),
-              replayOnly: replayOnly);
+      final published = await ref.read(matchNotifierProvider.notifier).publishEvent(
+          eventType,
+          eventTime: eventTime ?? DateTime.now().toUtc(),
+          goalTime:
+              '${(_currentGoalTime() ~/ 60).toString().padLeft(2, '0')}:${(_currentGoalTime() % 60).toString().padLeft(2, '0')}',
+          replayOnly: replayOnly);
       if (mounted && showFeedback) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -231,14 +232,19 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
               : null;
           final saved = quickTeam == null
               ? await _saveGoal(players)
-              : await ref
-                  .read(matchNotifierProvider.notifier)
-                  .changeQuickGoal(quickTeam, goal: {
-                  'scorerPlayerId': scorer.playerId,
-                  if (assist != null) 'assistPlayerId': assist.playerId,
-                  'time': null,
-                  'isOwnGoal': isOwnGoal,
-                });
+              : await ref.read(matchNotifierProvider.notifier).changeQuickGoal(
+                  quickTeam,
+                  quickGoalId: editingGoal!.goalId.startsWith('quick-id-')
+                      ? editingGoal.goalId.substring(9)
+                      : null,
+                  goal: {
+                      'scorerPlayerId': scorer.playerId,
+                      if (assist != null) 'assistPlayerId': assist.playerId,
+                      'time': editingGoal.time == null
+                          ? null
+                          : '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}',
+                      'isOwnGoal': isOwnGoal,
+                    });
           if (saved && editingGoal == null && creditedTeam != null) {
             // O placar já foi alterado pelo gol detalhado; só registra o vídeo.
             await _triggerReplay(creditedTeam == 1 ? 'GolTimeA' : 'GolTimeB',
@@ -404,22 +410,25 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                             // Durante o jogo, membros também podem corrigir gols.
                             isAdmin: true,
                             loading: s.mutating,
-                            onEdit:
-                                !g.goalId.startsWith('inferred-')
-                                    ? () => _openQuickGoalSheet(
-                                          allPlayers,
-                                          editingGoal: g,
-                                          creditedTeam:
-                                              g.goalId.startsWith('quick-')
-                                                  ? g.team
-                                                  : null,
-                                        )
-                                    : null,
+                            onEdit: !g.goalId.startsWith('inferred-')
+                                ? () => _openQuickGoalSheet(
+                                      allPlayers,
+                                      editingGoal: g,
+                                      creditedTeam:
+                                          g.goalId.startsWith('quick-')
+                                              ? g.team
+                                              : null,
+                                    )
+                                : null,
                             onRemove: !g.goalId.startsWith('inferred-')
                                 ? () => g.goalId.startsWith('quick-')
                                     ? ref
                                         .read(matchNotifierProvider.notifier)
-                                        .changeQuickGoal(g.team)
+                                        .changeQuickGoal(g.team,
+                                            quickGoalId:
+                                                g.goalId.startsWith('quick-id-')
+                                                    ? g.goalId.substring(9)
+                                                    : null)
                                     : ref
                                         .read(matchNotifierProvider.notifier)
                                         .removeGoal(g.goalId)

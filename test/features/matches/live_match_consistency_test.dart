@@ -48,6 +48,21 @@ class DelayedMatches extends MatchRemoteDataSource {
 }
 
 void main() {
+  test('gols sem autor mantêm horário e não duplicam o contador', () {
+    const recorded = MatchGoal(
+        goalId: 'quick-id-abc', team: 1, time: '16:30', isOwnGoal: false);
+    final goals = liveMatchGoals(
+        identified: [],
+        participants: [],
+        scoreA: 2,
+        scoreB: 0,
+        quickA: 2,
+        quickB: 0,
+        quickGoals: [recorded]);
+    expect(goals.length, 2);
+    expect(goals.first.time, '16:30');
+    expect(goals.last.goalId, 'quick-a-0');
+  });
   test('retorno antigo não troca partida selecionada nem destino do gol',
       () async {
     final ds = DelayedMatches();

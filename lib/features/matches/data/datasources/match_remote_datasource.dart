@@ -394,9 +394,10 @@ class MatchRemoteDataSource {
   }
 
   Future<void> changeQuickGoal(String groupId, String matchId, int team,
-      {Map<String, dynamic>? goal}) async {
-    final url =
+      {Map<String, dynamic>? goal, String? quickGoalId}) async {
+    final baseUrl =
         '${ApiConstants.matchGoals(groupId, matchId).replaceFirst(RegExp(r'/goals$'), '')}/quick-goals/$team';
+    final url = quickGoalId == null ? baseUrl : '$baseUrl/$quickGoalId';
     if (goal == null) {
       await _dio.delete(url);
     } else {

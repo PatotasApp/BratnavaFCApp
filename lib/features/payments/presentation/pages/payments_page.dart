@@ -719,8 +719,7 @@ class _CaixaViewState extends ConsumerState<_CaixaView> {
                   inputFormatters: [MoneyInputFormatter()],
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                      labelText: 'Valor (R\$)',
-                      prefixText: 'R\$ ')),
+                      labelText: 'Valor (R\$)', prefixText: 'R\$ ')),
               const SizedBox(height: 12),
               TextField(
                   controller: descCtrl,
@@ -2504,12 +2503,14 @@ class _ChargeCard extends StatelessWidget {
     final border = charge.isCancelled
         ? (isDark ? AppColors.slate700 : AppColors.slate200)
         : finalized
-            ? AppColors.green200
+            ? (isDark ? AppColors.green700 : AppColors.green200)
             : (isDark ? AppColors.slate700 : AppColors.slate200);
     final bgColor = charge.isCancelled
         ? (isDark ? AppColors.slate900 : AppColors.onDark)
         : finalized
-            ? AppColors.green50.withValues(alpha: .5)
+            ? (isDark
+                ? AppColors.slate900
+                : AppColors.green50.withValues(alpha: .5))
             : (isDark ? AppColors.slate900 : AppColors.onDark);
 
     return Opacity(
@@ -2579,9 +2580,11 @@ class _ChargeCard extends StatelessWidget {
                                           ? AppColors.slate400
                                           : AppColors.slate500)),
                             Text('$paidCt pago${paidCt != 1 ? 's' : ''}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.primaryPressed,
+                                    color: isDark
+                                        ? AppColors.green400
+                                        : AppColors.primaryPressed,
                                     fontWeight: FontWeight.w600)),
                             if (pendCt > 0)
                               Text('$pendCt pendente${pendCt != 1 ? 's' : ''}',
@@ -2620,7 +2623,7 @@ class _ChargeCard extends StatelessWidget {
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   size: 18,
-                  color: isDark ? AppColors.slate500 : AppColors.slate400,
+                  color: isDark ? AppColors.slate300 : AppColors.slate400,
                 ),
               ]),
             ),
@@ -2721,8 +2724,11 @@ class _PaymentRow extends StatelessWidget {
                             isDark ? AppColors.slate400 : AppColors.slate500)),
                 if (payment.discount > 0)
                   Text('(desc. R\$ ${payment.discount.toStringAsFixed(2)})',
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.primaryPressed)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? AppColors.green400
+                              : AppColors.primaryPressed)),
                 if (payment.paidAt != null)
                   Text('· ${_fmtDate(payment.paidAt!)}',
                       style: TextStyle(
@@ -2741,7 +2747,7 @@ class _PaymentRow extends StatelessWidget {
             onPressed: onEdit,
             style: OutlinedButton.styleFrom(
               side: BorderSide(
-                  color: isDark ? AppColors.slate700 : AppColors.slate200),
+                  color: isDark ? AppColors.slate500 : AppColors.slate200),
               foregroundColor: isDark ? AppColors.slate300 : AppColors.slate600,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               textStyle:

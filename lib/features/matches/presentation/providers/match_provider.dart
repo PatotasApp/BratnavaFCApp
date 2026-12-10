@@ -46,6 +46,16 @@ class MatchNotifier extends StateNotifier<MatchState> {
       .map((e) => MatchGoal.fromJson(e as Map<String, dynamic>))
       .toList();
 
+  List<MatchGoal> _parseQuickGoals(dynamic value) =>
+      (value as List? ?? []).map((item) {
+        final data = item as Map<String, dynamic>;
+        return MatchGoal(
+            goalId: 'quick-id-${data['id']}',
+            team: data['team'] as int,
+            time: data['time'] as String?,
+            isOwnGoal: false);
+      }).toList();
+
   TeamColorInfo? _parseColor(dynamic v) =>
       v is Map<String, dynamic> ? TeamColorInfo.fromJson(v) : null;
 
@@ -159,7 +169,15 @@ class MatchNotifier extends StateNotifier<MatchState> {
     state = state.copyWith(
       teamAGoals: (d['teamAGoals'] ?? d['TeamAGoals']) as int?,
       teamBGoals: (d['teamBGoals'] ?? d['TeamBGoals']) as int?,
-      goals: _parseGoals(d['goals'] ?? d['Goals']),
+      goals: liveMatchGoals(
+        identified: _parseGoals(d['goals'] ?? d['Goals']),
+        participants: _parsePlayers(d['participants'] ?? d['Participants']),
+        scoreA: (d['teamAGoals'] ?? d['TeamAGoals']) as int?,
+        scoreB: (d['teamBGoals'] ?? d['TeamBGoals']) as int?,
+        quickA: (d['quickTeamAGoals'] ?? d['QuickTeamAGoals']) as int?,
+        quickB: (d['quickTeamBGoals'] ?? d['QuickTeamBGoals']) as int?,
+        quickGoals: _parseQuickGoals(d['quickGoals'] ?? d['QuickGoals']),
+      ),
       computedMvps: ((d['computedMvps'] ?? d['ComputedMvps']) as List? ?? [])
           .map((e) => MvpInfo.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -240,6 +258,8 @@ class MatchNotifier extends StateNotifier<MatchState> {
                   as int?,
               quickB: (details['quickTeamBGoals'] ?? details['QuickTeamBGoals'])
                   as int?,
+              quickGoals: _parseQuickGoals(
+                  details['quickGoals'] ?? details['QuickGoals']),
             ),
           );
         }
@@ -792,13 +812,14 @@ class MatchNotifier extends StateNotifier<MatchState> {
   }
 
   Future<bool> publishEvent(String eventType,
-      {DateTime? eventTime, bool replayOnly = false}) async {
+      {DateTime? eventTime, String? goalTime, bool replayOnly = false}) async {
     final matchId = state.matchId;
     if (matchId == null) return false;
     try {
       final payload = <String, dynamic>{
         'type': eventType,
         if (eventTime != null) 'eventTime': eventTime.toUtc().toIso8601String(),
+        if (goalTime != null) 'goalTime': goalTime,
       };
       if (replayOnly) {
         try {
@@ -870,12 +891,14 @@ class MatchNotifier extends StateNotifier<MatchState> {
     }
   }
 
-  Future<bool> changeQuickGoal(int team, {Map<String, dynamic>? goal}) async {
+  Future<bool> changeQuickGoal(int team,
+      {Map<String, dynamic>? goal, String? quickGoalId}) async {
     final matchId = state.matchId;
     if (matchId == null || state.mutating) return false;
     state = state.copyWith(mutating: true, error: null);
     try {
-      await _ds.changeQuickGoal(groupId, matchId, team, goal: goal);
+      await _ds.changeQuickGoal(groupId, matchId, team,
+          goal: goal, quickGoalId: quickGoalId);
       await refresh();
       return true;
     } catch (e) {

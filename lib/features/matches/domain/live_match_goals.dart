@@ -9,6 +9,7 @@ List<MatchGoal> liveMatchGoals({
   required int? scoreB,
   required int? quickA,
   required int? quickB,
+  List<MatchGoal> quickGoals = const [],
 }) {
   var a = quickA;
   var b = quickB;
@@ -43,12 +44,17 @@ List<MatchGoal> liveMatchGoals({
   }
   return [
     ...identified,
-    for (var i = 0; i < (a ?? 0); i++)
+    ...quickGoals,
+    for (var i = 0;
+        i < (a ?? 0) - quickGoals.where((g) => g.team == 1).length;
+        i++)
       MatchGoal(
           goalId: '${quickA == null ? 'inferred' : 'quick'}-a-$i',
           team: 1,
           isOwnGoal: false),
-    for (var i = 0; i < (b ?? 0); i++)
+    for (var i = 0;
+        i < (b ?? 0) - quickGoals.where((g) => g.team == 2).length;
+        i++)
       MatchGoal(
           goalId: '${quickB == null ? 'inferred' : 'quick'}-b-$i',
           team: 2,
