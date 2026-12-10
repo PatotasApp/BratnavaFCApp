@@ -388,20 +388,20 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                           teamBColor: s.teamBColor?.color,
                           onGolA: s.mutating || !goalActionsReady
                               ? null
-                              : () => hasReplayCapture
+                              : () => hasReplayCapture || !_isAdmin
                                   ? _triggerReplay('GolTimeA',
                                       eventTime: DateTime.now().toUtc())
                                   : _openQuickGoalSheet(allPlayers,
                                       creditedTeam: 1),
                           onGolB: s.mutating || !goalActionsReady
                               ? null
-                              : () => hasReplayCapture
+                              : () => hasReplayCapture || !_isAdmin
                                   ? _triggerReplay('GolTimeB',
                                       eventTime: DateTime.now().toUtc())
                                   : _openQuickGoalSheet(allPlayers,
                                       creditedTeam: 2),
                           onJogada: () => _triggerReplay('Jogada'),
-                          canPublishPlay: _isAdmin,
+                          canPublishPlay: true,
                         ),
                         const SizedBox(height: 16),
                       ],
@@ -1247,7 +1247,7 @@ class _LiveActionsPanel extends StatelessWidget {
                                 ? 'Não foi possível verificar os recursos da patota.'
                                 : hasReplayCapture
                                     ? 'Toque no time para registrar o gol e pedir o replay.'
-                                    : 'Toque no time, identifique o gol ou pule as etapas.',
+                                    : 'Toque no time para registrar o gol.',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],
