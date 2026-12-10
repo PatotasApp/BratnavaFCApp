@@ -401,10 +401,11 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                             teamBColor: s.teamBColor?.color,
                             participants: allPlayers,
                             icons: icons,
-                            isAdmin: _isAdmin,
+                            // Durante o jogo, membros também podem corrigir gols.
+                            isAdmin: true,
                             loading: s.mutating,
                             onEdit:
-                                _isAdmin && !g.goalId.startsWith('inferred-')
+                                !g.goalId.startsWith('inferred-')
                                     ? () => _openQuickGoalSheet(
                                           allPlayers,
                                           editingGoal: g,
@@ -414,8 +415,7 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
                                                   : null,
                                         )
                                     : null,
-                            onRemove: _isAdmin &&
-                                    !g.goalId.startsWith('inferred-')
+                            onRemove: !g.goalId.startsWith('inferred-')
                                 ? () => g.goalId.startsWith('quick-')
                                     ? ref
                                         .read(matchNotifierProvider.notifier)
