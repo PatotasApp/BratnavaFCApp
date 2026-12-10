@@ -870,6 +870,23 @@ class MatchNotifier extends StateNotifier<MatchState> {
     }
   }
 
+  Future<bool> changeQuickGoal(int team, {Map<String, dynamic>? goal}) async {
+    final matchId = state.matchId;
+    if (matchId == null || state.mutating) return false;
+    state = state.copyWith(mutating: true, error: null);
+    try {
+      await _ds.changeQuickGoal(groupId, matchId, team, goal: goal);
+      await refresh();
+      return true;
+    } catch (e) {
+      state =
+          state.copyWith(error: extractDioError(e, 'Falha ao alterar gol.'));
+      return false;
+    } finally {
+      state = state.copyWith(mutating: false);
+    }
+  }
+
   Future<bool> updateGoal({
     required String goalId,
     required String scorerPlayerId,

@@ -44,8 +44,14 @@ List<MatchGoal> liveMatchGoals({
   return [
     ...identified,
     for (var i = 0; i < (a ?? 0); i++)
-      MatchGoal(goalId: 'quick-a-$i', team: 1, isOwnGoal: false),
+      MatchGoal(
+          goalId: '${quickA == null ? 'inferred' : 'quick'}-a-$i',
+          team: 1,
+          isOwnGoal: false),
     for (var i = 0; i < (b ?? 0); i++)
-      MatchGoal(goalId: 'quick-b-$i', team: 2, isOwnGoal: false),
+      MatchGoal(
+          goalId: '${quickB == null ? 'inferred' : 'quick'}-b-$i',
+          team: 2,
+          isOwnGoal: false),
   ];
 }

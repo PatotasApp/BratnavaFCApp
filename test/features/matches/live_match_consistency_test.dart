@@ -89,7 +89,7 @@ void main() {
         quickA: null,
         quickB: null);
     expect(goals.length, 3);
-    expect(goals.where((g) => g.goalId.startsWith('quick-b-')).length, 2);
+    expect(goals.where((g) => g.goalId.startsWith('inferred-b-')).length, 2);
     final inconsistent = liveMatchGoals(
         identified: [goal],
         participants: [p],
@@ -98,5 +98,13 @@ void main() {
         quickA: null,
         quickB: null);
     expect(inconsistent, [goal]);
+    final explicit = liveMatchGoals(
+        identified: [goal],
+        participants: [p],
+        scoreA: 1,
+        scoreB: 1,
+        quickA: 0,
+        quickB: 1);
+    expect(explicit.last.goalId, 'quick-b-0');
   });
 }
