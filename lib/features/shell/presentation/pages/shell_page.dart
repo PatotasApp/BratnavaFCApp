@@ -534,16 +534,36 @@ class _MoreSheet extends ConsumerWidget {
                                 SizedBox(
                                   width: itemWidth,
                                   child: PrototypeMenuTile(
-                                    icon: Icon(item.icon),
-                                    titlePrefix: item.path == '/app/groups' &&
+                                    icon: item.path == '/app/groups' &&
                                             hasIncompleteRatings
-                                        ? const Icon(
-                                            Icons.warning_amber_rounded,
-                                            size: 15,
-                                            color: AppColors.amber500,
-                                            semanticLabel:
-                                                'Avaliações incompletas')
-                                        : null,
+                                        ? Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                                Icon(item.icon),
+                                                Positioned(
+                                                  right: -6,
+                                                  top: -6,
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      color: theme
+                                                          .colorScheme.surface,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                    child: const Padding(
+                                                      padding:
+                                                          EdgeInsets.all(1),
+                                                      child: Icon(
+                                                          Icons.warning_rounded,
+                                                          size: 15,
+                                                          color: AppColors
+                                                              .amber500,
+                                                          semanticLabel:
+                                                              'Avaliações incompletas'),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ])
+                                        : Icon(item.icon),
                                     title: item.label,
                                     onTap: () {
                                       Navigator.pop(context);

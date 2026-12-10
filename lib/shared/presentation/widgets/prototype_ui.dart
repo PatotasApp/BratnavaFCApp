@@ -419,7 +419,6 @@ class PrototypeIconBox extends StatelessWidget {
 class PrototypeMenuTile extends StatelessWidget {
   final Widget icon;
   final String title;
-  final Widget? titlePrefix;
 
   /// Opcional: sem ele o tile fica com uma linha só.
   final String? subtitle;
@@ -431,7 +430,6 @@ class PrototypeMenuTile extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    this.titlePrefix,
     this.subtitle,
     required this.onTap,
     this.badgeCount = 0,
@@ -464,10 +462,6 @@ class PrototypeMenuTile extends StatelessWidget {
                   children: [
                     PrototypeIconBox(icon: icon),
                     const SizedBox(width: 7),
-                    if (titlePrefix != null) ...[
-                      titlePrefix!,
-                      const SizedBox(width: 4),
-                    ],
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
