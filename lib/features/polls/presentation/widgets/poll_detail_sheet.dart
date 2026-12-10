@@ -739,11 +739,7 @@ class _OptionTile extends StatelessWidget {
               Row(
                 children: [
                   for (final image in opt.images) ...[
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child:
-                          PollOptionImage(source: image, width: 44, height: 44),
-                    ),
+                    PollImageThumbnail(source: image),
                     const SizedBox(width: 10),
                   ],
                   Expanded(
@@ -767,39 +763,8 @@ class _OptionTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (opt.images.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Visualizar imagens',
-                      icon: const Icon(Icons.visibility_outlined, size: 20),
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (context) => Dialog(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                            Align(
-                                alignment: Alignment.centerRight,
-                                child: IconButton(
-                                    tooltip: 'Fechar',
-                                    icon: const Icon(Icons.close),
-                                    onPressed: () => Navigator.pop(context))),
-                            Flexible(
-                                child: SingleChildScrollView(
-                                    child: Column(
-                              children: [
-                                for (final image in opt.images)
-                                  Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: InteractiveViewer(
-                                          child: PollOptionImage(
-                                              source: image,
-                                              fit: BoxFit.contain)))
-                              ],
-                            ))),
-                          ]),
-                        ),
-                      ),
-                    ),
-                  if (total > 0)
+                  if (total > 0) ...[
+                    const SizedBox(width: 6),
                     Text('${opt.voteCount} (${(pct * 100).round()}%)',
                         style: TextStyle(
                             fontSize: 12,
@@ -807,15 +772,18 @@ class _OptionTile extends StatelessWidget {
                             color: isDark
                                 ? AppColors.slate400
                                 : AppColors.slate500)),
+                  ],
                   if (isAdmin && onDelete != null)
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline,
-                          size: 18, color: AppColors.prototypeDanger),
-                      onPressed: saving ? null : onDelete,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints(minWidth: 28, minHeight: 28),
-                    ),
+                    Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: IconButton(
+                          icon: const Icon(Icons.delete_outline,
+                              size: 18, color: AppColors.prototypeDanger),
+                          onPressed: saving ? null : onDelete,
+                          padding: EdgeInsets.zero,
+                          constraints:
+                              const BoxConstraints(minWidth: 28, minHeight: 28),
+                        )),
                 ],
               ),
               if (total > 0) ...[

@@ -334,7 +334,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         children: [
           // Faltam 7 dias ou menos para vencer o plano (só admin/financeiro).
           BillingDueBanner(groupId: groupId),
-          _PlayerIdentityCard(
+          PlayerIdentityCard(
             userId: activePlayer.userId ?? account?.userId,
             groupId: groupId,
             groupName: activePlayer.groupName,
@@ -418,7 +418,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   }
 }
 
-class _PlayerIdentityCard extends ConsumerWidget {
+class PlayerIdentityCard extends ConsumerWidget {
   final String? userId;
   final String groupId;
   final String groupName;
@@ -433,7 +433,8 @@ class _PlayerIdentityCard extends ConsumerWidget {
   final bool loading;
   final VoidCallback onOpen;
 
-  const _PlayerIdentityCard({
+  const PlayerIdentityCard({
+    super.key,
     required this.userId,
     required this.groupId,
     required this.groupName,
@@ -456,249 +457,173 @@ class _PlayerIdentityCard extends ConsumerWidget {
     final icons = GroupIcons.from(settings);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
 
-    // O protótipo troca este card no tema claro:
-    //   [data-theme="white"] .proto-player-identity:not(.share-view){
-    //     background:var(--bg-card); color:var(--text-primary); ... }
-    // Aqui a cor era fixa (#12151C), então o card ficava escuro sobre fundo
-    // branco — a única peça escura no meio de uma tela clara.
-    final cardColor = isDark ? AppColors.darkSubtle : AppColors.lightCard;
-    final cardBorder = isDark ? AppColors.darkElevated : AppColors.lightBorder;
-    final nameColor = isDark ? AppColors.onDark : AppColors.lightText;
+    Widget tag(String label, {bool highlighted = false}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: highlighted
+                ? AppColors.accentBgOf(theme.brightness)
+                : colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                color: highlighted
+                    ? AppColors.accentTextOf(theme.brightness)
+                    : colors.onSurfaceVariant,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              )),
+        );
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: cardColor,
-        border: Border.all(color: cardBorder),
+        color: isDark ? AppColors.darkSubtle : AppColors.lightCard,
+        border: Border.all(
+            color: isDark ? AppColors.darkElevated : AppColors.lightBorder),
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
             color: isDark ? AppColors.shadow20 : AppColors.shadow08,
             blurRadius: isDark ? 30 : 24,
             offset: const Offset(0, 12),
-          ),
+          )
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Column(
-                children: [
-                  UserProfileLink(
-                    userId: userId,
-                    child: Container(
-                      width: 82,
-                      height: 82,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.darkSubtle
-                            : AppColors.lightSubtle,
-                        border: Border.all(
-                            color: AppColors.accentOf(theme.brightness)),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: photoUrl != null
-                          ? AvatarWidget(
-                              name: playerName,
-                              photoUrl: photoUrl,
-                              size: 80,
-                            )
-                          : renderGroupIcon(
-                              isGoalkeeper ? icons.goalkeeper : icons.player,
-                              size: 34,
-                              color: AppColors.darkTextMuted,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    isGoalkeeper ? 'GOLEIRO' : 'JOGADOR',
-                    style: const TextStyle(
-                      color: AppColors.darkTextMuted,
-                      fontSize: 10,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        AvatarWidget(
-                          name: groupName,
-                          photoUrl: groupLogoUrl,
-                          size: 36,
-                          fit: BoxFit.cover,
-                          borderRadius: 9,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            groupName,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    UserProfileLink(
-                      userId: userId,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ConfiguredPlayerName(
-                            groupId: groupId,
-                            name: playerName,
-                            isGoalkeeper: isGoalkeeper,
-                            iconSize: 16,
-                            style: TextStyle(
-                              color: nameColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              // O fundo estava fixo num marrom escuro enquanto a
-                              // cor do texto seguia o tema. No tema claro dava
-                              // #96390F sobre #341B0E — 2.2:1, escuro sobre
-                              // escuro. `accentBgOf` é o par desenhado para
-                              // `accentTextOf`: 6.3:1 no claro, 7.8:1 no escuro.
-                              color: AppColors.accentBgOf(theme.brightness),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            // Conta os períodos reais da patota desde a primeira
-                            // partida do jogador. Assim, uma segunda temporada
-                            // no mesmo ano avança corretamente o ordinal.
-                            child: Text(
-                              isGuest
-                                  ? 'Convidado'
-                                  : '${seasons?.seasonOrdinalFor(careerFirstPlayedAt) ?? 1}ª temporada',
-                              style: TextStyle(
-                                color: AppColors.accentTextOf(theme.brightness),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (!isGuest && seasons?.current?.isPreSeason == true)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.07),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                'Pré-temporada',
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.72),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    UserProfileLink(
-                      userId: userId,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '@',
-                              style: TextStyle(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            TextSpan(text: username),
-                          ],
-                        ),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (!isGuest) ...[
-            const SizedBox(height: 14),
-            Row(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+            decoration: BoxDecoration(
+              color: context.appSuccessContainer,
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // No protótipo o destaque é o PRIMEIRO stat (gols), não o MVP —
-                // `PLAYER_CARD_STATS[0].featured`. Gol é o número que a pessoa
-                // procura primeiro; MVP costuma ser 0 e destacar um zero é ruim.
-                Expanded(
-                  child: _PlayerStat(
-                    icon: renderGroupIcon(icons.goal, size: 19),
-                    value: summary?.totalGoals,
-                    label: 'gols',
-                    loading: loading,
-                    featured: true,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _PlayerStat(
-                    icon: renderGroupIcon(icons.assist, size: 19),
-                    value: summary?.totalAssists,
-                    label: 'assist.',
-                    loading: loading,
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _PlayerStat(
-                    icon: renderGroupIcon(icons.mvp, size: 19),
-                    value: summary?.totalMvps,
-                    label: 'MVP',
-                    loading: loading,
-                  ),
-                ),
+                Text('MINHA PATOTA',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  AvatarWidget(
+                      name: groupName,
+                      photoUrl: groupLogoUrl,
+                      size: 36,
+                      fit: BoxFit.cover,
+                      borderRadius: 10),
+                  const SizedBox(width: 9),
+                  Expanded(
+                      child: Text(groupName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w800))),
+                ]),
               ],
             ),
-          ],
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 48,
-            child: FilledButton(
-              onPressed: onOpen,
-              child: const Text('Ver meu histórico'),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  UserProfileLink(
+                      userId: userId,
+                      child: AvatarWidget(
+                          name: playerName,
+                          photoUrl: photoUrl,
+                          size: 64,
+                          fit: BoxFit.cover,
+                          borderRadius: 32)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      UserProfileLink(
+                          userId: userId,
+                          child: ConfiguredPlayerName(
+                              groupId: groupId,
+                              name: playerName,
+                              isGoalkeeper: isGoalkeeper,
+                              iconSize: 16,
+                              maxLines: 2,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                  color: colors.onSurface,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800))),
+                      const SizedBox(height: 4),
+                      UserProfileLink(
+                          userId: userId,
+                          child: Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: '@',
+                                  style: TextStyle(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700)),
+                              TextSpan(text: username),
+                            ]),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          )),
+                      const SizedBox(height: 9),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        tag(
+                            isGuest
+                                ? 'Convidado'
+                                : '${seasons?.seasonOrdinalFor(careerFirstPlayedAt) ?? 1}ª temporada',
+                            highlighted: true),
+                        if (!isGuest && seasons?.current?.isPreSeason == true)
+                          tag('Pré-temporada'),
+                        tag(isGoalkeeper ? 'Goleiro' : 'Jogador'),
+                      ]),
+                    ],
+                  )),
+                ]),
+                if (!isGuest) ...[
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(
+                        child: _PlayerStat(
+                            icon: renderGroupIcon(icons.goal, size: 19),
+                            value: summary?.totalGoals,
+                            label: 'gols',
+                            loading: loading,
+                            featured: true)),
+                    const SizedBox(width: 7),
+                    Expanded(
+                        child: _PlayerStat(
+                            icon: renderGroupIcon(icons.assist, size: 19),
+                            value: summary?.totalAssists,
+                            label: 'assist.',
+                            loading: loading)),
+                    const SizedBox(width: 7),
+                    Expanded(
+                        child: _PlayerStat(
+                            icon: renderGroupIcon(icons.mvp, size: 19),
+                            value: summary?.totalMvps,
+                            label: 'MVP',
+                            loading: loading)),
+                  ]),
+                ],
+                const SizedBox(height: 14),
+                SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                        onPressed: onOpen,
+                        child: const Text('Ver meu histórico'))),
+              ],
             ),
           ),
         ],
@@ -753,13 +678,21 @@ class _PlayerStat extends StatelessWidget {
             child: icon,
           ),
           const SizedBox(height: 5),
-          Text(
-            loading ? '—' : '${value ?? 0}',
-            style: TextStyle(
-              color: featured ? AppColors.accentTextOf(brightness) : valueColor,
-              fontSize: 21,
-              height: 1,
-              fontWeight: FontWeight.w800,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                loading ? '—' : '${value ?? 0}',
+                style: TextStyle(
+                  color: featured
+                      ? AppColors.accentTextOf(brightness)
+                      : valueColor,
+                  fontSize: 21,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -873,7 +806,9 @@ class _NextMatchBandState extends State<_NextMatchBand> {
     final player = match!.findPlayer(playerId);
     final response = player?.inviteResponse;
     final step = header.step;
-    final canRespond = step == MatchStep.create || step == MatchStep.accept;
+    final canRespond = player != null &&
+        (!player.isGuest || player.hasMatchInvite) &&
+        (step == MatchStep.create || step == MatchStep.accept);
 
     // `team`: 0 = sem time, 1 = A, 2 = B.
     // Usa `match!` e não o promovido: a promoção de tipo não atravessa o corpo
@@ -981,6 +916,15 @@ class _NextMatchBandState extends State<_NextMatchBand> {
               onAccept: onAccept,
               onDecline: onDecline,
             ),
+          ],
+          if (player != null &&
+              player.isGuest &&
+              !player.hasMatchInvite &&
+              (step == MatchStep.create || step == MatchStep.accept)) ...[
+            const SizedBox(height: 12),
+            Text('Aguardando convite para esta partida.',
+                style:
+                    TextStyle(color: context.appTextSecondary, fontSize: 12)),
           ],
           // Depois da aceitação não há botão de abrir: o cabeçalho do card já
           // é tocável e leva para a partida, então o botão só repetia a ação

@@ -232,6 +232,7 @@ class MatchPlayerInfo {
   final String? photoUrl;
   final bool isGoalkeeper;
   final bool isGuest;
+  final bool hasMatchInvite;
   final int team; // 0=não atribuído, 1=timeA, 2=timeB
   final InviteResponse inviteResponse;
 
@@ -253,6 +254,7 @@ class MatchPlayerInfo {
     this.photoUrl,
     required this.isGoalkeeper,
     required this.isGuest,
+    this.hasMatchInvite = false,
     required this.team,
     required this.inviteResponse,
     this.absenceType,
@@ -283,6 +285,9 @@ class MatchPlayerInfo {
         isGoalkeeper:
             j['isGoalkeeper'] as bool? ?? j['IsGoalkeeper'] as bool? ?? false,
         isGuest: j['isGuest'] as bool? ?? j['IsGuest'] as bool? ?? false,
+        hasMatchInvite: j['hasMatchInvite'] as bool? ??
+            j['HasMatchInvite'] as bool? ??
+            false,
         team: j['team'] as int? ?? j['Team'] as int? ?? 0,
         inviteResponse:
             _parseInvite(j['inviteResponse'] ?? j['InviteResponse']),
