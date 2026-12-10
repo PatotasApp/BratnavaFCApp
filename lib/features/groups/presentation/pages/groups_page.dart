@@ -2206,6 +2206,11 @@ class _GroupTab extends StatelessWidget {
                         : AppColors.lightTextMuted),
               ),
               const SizedBox(width: 6),
+              if (showWarning) ...[
+                const Icon(Icons.warning_amber_rounded,
+                    size: 15, color: AppColors.amber500),
+                const SizedBox(width: 5),
+              ],
               Text(
                 label,
                 style: TextStyle(
@@ -2218,11 +2223,6 @@ class _GroupTab extends StatelessWidget {
                           : AppColors.lightTextMuted),
                 ),
               ),
-              if (showWarning) ...[
-                const SizedBox(width: 5),
-                const Icon(Icons.warning_amber_rounded,
-                    size: 15, color: AppColors.amber500),
-              ],
             ],
           ),
         ),

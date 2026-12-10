@@ -534,25 +534,16 @@ class _MoreSheet extends ConsumerWidget {
                                 SizedBox(
                                   width: itemWidth,
                                   child: PrototypeMenuTile(
-                                    icon: item.path == '/app/groups' &&
+                                    icon: Icon(item.icon),
+                                    titlePrefix: item.path == '/app/groups' &&
                                             hasIncompleteRatings
-                                        ? Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                                Icon(item.icon),
-                                                const Positioned(
-                                                    right: -5,
-                                                    top: -5,
-                                                    child: Icon(
-                                                        Icons
-                                                            .warning_amber_rounded,
-                                                        size: 15,
-                                                        color:
-                                                            AppColors.amber500,
-                                                        semanticLabel:
-                                                            'Avaliações incompletas'))
-                                              ])
-                                        : Icon(item.icon),
+                                        ? const Icon(
+                                            Icons.warning_amber_rounded,
+                                            size: 15,
+                                            color: AppColors.amber500,
+                                            semanticLabel:
+                                                'Avaliações incompletas')
+                                        : null,
                                     title: item.label,
                                     onTap: () {
                                       Navigator.pop(context);
