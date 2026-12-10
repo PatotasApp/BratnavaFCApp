@@ -2,19 +2,16 @@
 
 ## Links
 
-Base: `SHARE_URL` (config/*.json) — o site do sistema no Cloudflare Pages.
+Base: `SHARE_URL` (config/*.json), servido pela API (Fly.io).
 dev = `https://open-dev.patotasapp.com.br`, prod = `https://open.patotasapp.com.br`.
 
 ### Domínios (DNS na HostGator, CNAMEs)
 
 | Subdomínio | Uso | Destino |
 |---|---|---|
-| `open-dev` / `open` | Links compartilhados | Cloudflare Pages `app-frontend-web-dev` (branch `develop`) / `app-frontend-web` (`main`) |
+| `open-dev` / `open` | Links compartilhados | Fly.io `development-env` / `production-env`, como a API (certificado em *Certificates* de cada app) |
 | `app-dev` / `app` | Versão web do sistema | Mesmos projetos do Pages |
 | `api-dev` / `api` | API | Fly.io `development-env` / `production-env` (certificado em *Certificates*; o CNAME aponta para o alvo único que o Fly gera) |
-
-Com o DNS fora da Cloudflare, um domínio próprio no Pages sempre serve a *production branch* do
-projeto; por isso dev tem projeto próprio (`app-frontend-web-dev`, production branch `develop`).
 
 Os endereços antigos (`*.pages.dev`, `*.fly.dev`) continuam respondendo.
 
@@ -27,23 +24,25 @@ Os endereços antigos (`*.pages.dev`, `*.fly.dev`) continuam respondendo.
 | Campeonato | `/campeonato/{id}` | Só integrante |
 | Enquete/evento | `/enquete/{pollId}` | Só integrante |
 
-Os caminhos são os mesmos no site (`src/share/shareLinks.ts`) e no app (`lib/core/share/share_links.dart`).
+Os caminhos são os mesmos no app (`lib/core/share/share_links.dart`) e na API (`AppLinksController.SharePaths`).
 
 ## Abrir no app
 
+A API publica os arquivos de verificação (`AppLinksController`), um ambiente por host:
+`open-dev.*`/`api-dev.*` autorizam só `br.com.patotasapp.dev`, os demais só `br.com.patotasapp`.
+Por isso um link de dev nunca abre o app de prod, e vice-versa.
+
 - **Android (App Links):** `AndroidManifest.xml` tem um intent-filter `autoVerify` com o host do flavor
-  (`manifestPlaceholders["shareHost"]` no `build.gradle.kts`). O site publica
-  `/.well-known/assetlinks.json` (BratnavaFCFront `public/.well-known`). Hoje ele tem só o SHA-256 da chave
-  de debug versionada (`android/keystores/debug.keystore`) para `br.com.patotasapp.dev`.
-  **Falta:** acrescentar, para `br.com.patotasapp`, o SHA-256 da chave de assinatura da Play
-  (Play Console → Integridade do app → Assinatura do app) e o da upload key.
-- **iOS (Universal Links):** o site publica `/.well-known/apple-app-site-association`
-  (appID `2PY7CL62VG.br.com.patotasapp`). **Falta:** ligar *Associated Domains* no App ID (Apple Developer)
-  e adicionar `applinks:app-frontend-web.pages.dev` em `ios/Runner/Runner.entitlements`. Não foi feito
-  para não quebrar a assinatura do próximo build antes de a capability existir.
-- Sem o app (ou antes da verificação), o link abre o site, que mostra a mesma página.
-- Ao trocar o domínio de um ambiente, mudar juntos `SHARE_URL`, `shareHost` e o `applinks:` do iOS
-  (`applinks:open.patotasapp.com.br` em prod, `applinks:open-dev.patotasapp.com.br` em dev).
+  (`manifestPlaceholders["shareHost"]` no `build.gradle.kts`). A API serve `/.well-known/assetlinks.json`
+  com os SHA-256 de `AppLinksController.Fingerprints`. Ao trocar de chave, conferir na Play Console
+  (Integridade do app → Assinatura do app).
+- **iOS (Universal Links):** a API serve `/.well-known/apple-app-site-association`. O app pede o domínio
+  nos entitlements: `Runner.entitlements` (prod, `applinks:open.patotasapp.com.br`) e
+  `Runner-dev.entitlements` (config `Release-dev`, `applinks:open-dev.patotasapp.com.br`). Exige
+  *Associated Domains* ligado nos App IDs `br.com.patotasapp` e `br.com.patotasapp.dev` (Apple Developer).
+- Sem o app, a API redireciona o link para a loja do aparelho (prod) ou para o site (dev).
+- Ao trocar o domínio de um ambiente, mudar juntos `SHARE_URL`, `shareHost`, o `applinks:` do iOS
+  e o DNS/certificado no Fly.
 
 ## No app
 
