@@ -273,7 +273,7 @@ class _PlayerHistoryPageState extends ConsumerState<PlayerHistoryPage> {
                 if (filteredItems.isEmpty)
                   const _FilteredMatchesEmptyState()
                 else
-                  _MatchList(items: filteredItems, icons: icons),
+                  _MatchList(items: filteredItems, icons: icons, groupId: groupId),
               ],
             ),
           ),
@@ -630,10 +630,12 @@ class _FilteredMatchesEmptyState extends StatelessWidget {
 class _MatchList extends StatelessWidget {
   final List<MatchHistoryItem> items;
   final GroupIcons icons;
+  final String groupId;
 
   const _MatchList({
     required this.items,
     required this.icons,
+    required this.groupId,
   });
 
   @override
@@ -651,7 +653,7 @@ class _MatchList extends StatelessWidget {
         rows.add(_MonthHeader(label: month, isDark: isDark));
       }
 
-      rows.add(_MatchRow(item: item, isDark: isDark, icons: icons));
+      rows.add(_MatchRow(item: item, isDark: isDark, icons: icons, groupId: groupId));
     }
 
     return Container(
@@ -733,11 +735,13 @@ class _MatchRow extends StatelessWidget {
   final MatchHistoryItem item;
   final bool isDark;
   final GroupIcons icons;
+  final String groupId;
 
   const _MatchRow({
     required this.item,
     required this.isDark,
     required this.icons,
+    required this.groupId,
   });
 
   Color get _resultColor {
@@ -960,11 +964,14 @@ class _MatchRow extends StatelessWidget {
 
     final championshipId = item.championshipId ??
         (item.isConsolidatedChampionship ? item.matchId : null);
-    if (!item.isChampionshipItem || championshipId == null) return row;
+    if (item.isChampionshipItem && (championshipId == null || championshipId.isEmpty)) return row;
+    if (!item.isChampionshipItem && item.matchId.isEmpty) return row;
     return Material(
       color: AppColors.transparent,
       child: InkWell(
-        onTap: () => context.push('/app/championships/$championshipId'),
+        onTap: () => item.isChampionshipItem
+            ? context.push('/app/championships/$championshipId')
+            : context.push('/app/history/$groupId/${item.matchId}'),
         child: row,
       ),
     );
