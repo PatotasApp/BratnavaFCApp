@@ -386,6 +386,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/app/groups',
             builder: (_, state) => GroupsPage(
               openCreateSheet: state.uri.queryParameters['create'] == 'true',
+              openRatings: state.uri.queryParameters['tab'] == 'avaliacoes',
             ),
           ),
           GoRoute(

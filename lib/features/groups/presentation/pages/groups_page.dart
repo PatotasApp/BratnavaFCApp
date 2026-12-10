@@ -228,10 +228,12 @@ final _dioProv = Provider<Dio>((ref) => ref.watch(dioProvider));
 
 class GroupsPage extends ConsumerStatefulWidget {
   final bool openCreateSheet;
+  final bool openRatings;
 
   const GroupsPage({
     super.key,
     this.openCreateSheet = false,
+    this.openRatings = false,
   });
 
   @override
@@ -451,8 +453,9 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
         if (mounted) _showCreateGroup();
       });
     }
-    _loadMine().then((_) {
-      _loadAdminGroups();
+    _loadMine().then((_) async {
+      await _loadAdminGroups();
+      if (!mounted) return;
       if (_myGroups.length == 1) {
         _openGroup(_myGroups.first['groupId']!);
       }
@@ -1045,6 +1048,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
             paymentMap: _paymentMap,
             icons: icons,
             isDark: isDark,
+            initialRatings: widget.openRatings,
             onEditPlayer: _showEditPlayer,
             onEditRatings: (p) =>
                 _showEditPlayer(p, section: _EditSection.ratings),
@@ -1153,6 +1157,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                           paymentMap: _paymentMap,
                           icons: expandedIcons,
                           isDark: isDark,
+                          initialRatings: widget.openRatings,
                           onEditPlayer: _showEditPlayer,
                           onEditRatings: (p) =>
                               _showEditPlayer(p, section: _EditSection.ratings),
@@ -1672,6 +1677,7 @@ class _SmallBtn extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _GroupContent extends StatefulWidget {
+  final bool initialRatings;
   final _GroupDto? group;
   final bool groupLoading;
   final String? groupError;
@@ -1693,6 +1699,7 @@ class _GroupContent extends StatefulWidget {
   final Map<String, List<String>> roleLabels;
 
   const _GroupContent({
+    this.initialRatings = false,
     required this.group,
     required this.groupLoading,
     required this.groupError,
@@ -1719,6 +1726,12 @@ class _GroupContentState extends State<_GroupContent> {
   int _playerFilter = 0; // 0 = Mensalistas, 1 = Convidados, 2 = Inativos
 
   @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialRatings ? 1 : 0;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final group = widget.group;
     final groupLoading = widget.groupLoading;
@@ -1735,6 +1748,15 @@ class _GroupContentState extends State<_GroupContent> {
     final onEditPlayer = widget.onEditPlayer;
     final onEditRatings = widget.onEditRatings;
     final roleLabels = widget.roleLabels;
+    final incompleteRatings = activePlayers
+        .where((p) => p.isGoalkeeper
+            ? p.footworkRating == null ||
+                p.reflexRating == null ||
+                p.positioningRating == null
+            : p.overallRating == null ||
+                p.attackRating == null ||
+                p.defenseRating == null)
+        .length;
 
     if (groupError != null) {
       return Container(
@@ -1820,6 +1842,21 @@ class _GroupContentState extends State<_GroupContent> {
             onTab: (t) => setState(() => _tab = t),
           ),
           const SizedBox(height: 16),
+          if (_tab == 0 && incompleteRatings > 0) ...[
+            Card(
+              color: isDark ? AppColors.slate800 : AppColors.green50,
+              child: ListTile(
+                leading: Icon(Icons.star_outline_rounded,
+                    color: isDark ? AppColors.green400 : AppColors.green700),
+                title: const Text('Complete as avaliações'),
+                subtitle: Text(
+                    '$incompleteRatings ${incompleteRatings == 1 ? 'mensalista com avaliação incompleta' : 'mensalistas com avaliações incompletas'}. As notas ajudam a equilibrar os times.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => setState(() => _tab = 1),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
         ],
 
         // ── Tab content ──────────────────────────────────────────────
