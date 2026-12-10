@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/presentation/widgets/group_icon_renderer.dart';
 import '../../../../shared/presentation/widgets/horizontal_team_field.dart';
@@ -107,8 +106,7 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
       if (maxPerTeam >= 1 && _playersPerTeam > maxPerTeam) {
         _playersPerTeam = maxPerTeam;
       }
-      if ((_strategyType == 3 && !s.canGenerateByAlgorithm) ||
-          (_strategyType == 5 && !s.canGenerateByProfile)) {
+      if (_strategyType == 3 && !s.canGenerateByAlgorithm) {
         _strategyType = 1;
       }
 
@@ -225,8 +223,7 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
 
     final showGenerateButton = _isAdmin && _tab == _FormationTab.gerar;
     final selectedStrategyEnabled =
-        (_strategyType != 3 || s.canGenerateByAlgorithm) &&
-            (_strategyType != 5 || s.canGenerateByProfile);
+        _strategyType != 3 || s.canGenerateByAlgorithm;
 
     return Column(
       children: [
@@ -287,22 +284,8 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
             playersPerTeam: _playersPerTeam,
             includeGoalkeepers: _includeGoalkeepers,
             acceptedCount: s.formationPlayers.length,
-            canGenerateByProfile: s.canGenerateByProfile,
-            profileBlockedReason: s.profileGenerationBlockedReason,
             canGenerateByAlgorithm: s.canGenerateByAlgorithm,
             algorithmBlockedReason: s.algorithmGenerationBlockedReason,
-            onRatings: ref
-                        .read(accountStoreProvider)
-                        .activeAccount
-                        ?.activeGroupId ==
-                    s.groupId
-                ? () async {
-                    await context.push('/app/groups?tab=avaliacoes');
-                    if (mounted) {
-                      await ref.read(matchNotifierProvider.notifier).refresh();
-                    }
-                  }
-                : null,
             icons: icons,
             onStrategy: (id) => setState(() => _strategyType = id),
             onPlayersPerTeam: (n) => setState(() => _playersPerTeam = n),
@@ -566,13 +549,10 @@ class _GeneratorHeading extends StatelessWidget {
 // ── Aba Gerar ────────────────────────────────────────────────────────────────
 
 class _GeneratorPanel extends StatelessWidget {
-  final VoidCallback? onRatings;
   final int strategyType;
   final int playersPerTeam;
   final bool includeGoalkeepers;
   final int acceptedCount;
-  final bool canGenerateByProfile;
-  final String? profileBlockedReason;
   final bool canGenerateByAlgorithm;
   final String? algorithmBlockedReason;
   final GroupIcons icons;
@@ -581,13 +561,10 @@ class _GeneratorPanel extends StatelessWidget {
   final ValueChanged<bool> onIncludeGoalkeepers;
 
   const _GeneratorPanel({
-    this.onRatings,
     required this.strategyType,
     required this.playersPerTeam,
     required this.includeGoalkeepers,
     required this.acceptedCount,
-    required this.canGenerateByProfile,
-    required this.profileBlockedReason,
     required this.canGenerateByAlgorithm,
     required this.algorithmBlockedReason,
     required this.icons,
@@ -654,7 +631,7 @@ class _GeneratorPanel extends StatelessWidget {
                 strategy: _kStrategies.last,
                 selected: _kStrategies.last.id == strategyType,
                 wide: true,
-                enabled: canGenerateByProfile,
+                enabled: true,
                 onTap: () => onStrategy(_kStrategies.last.id),
               ),
             ],
@@ -669,35 +646,6 @@ class _GeneratorPanel extends StatelessWidget {
                 'Finalize ao menos 3 partidas para liberar este método.',
           ),
         ],
-        if (!canGenerateByProfile) ...[
-          const SizedBox(height: 8),
-          _StrategyBlockedNotice(
-            title: 'Por perfil indisponível',
-            message: profileBlockedReason ??
-                'Complete o perfil de todos os jogadores de linha.',
-          ),
-        ],
-
-        if ((strategyType == 3 || strategyType == 5) && onRatings != null) ...[
-          const SizedBox(height: 12),
-          Card(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? AppColors.slate800
-                : AppColors.green50,
-            child: ListTile(
-              leading: Icon(Icons.star_outline_rounded,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.green400
-                      : AppColors.green700),
-              title: const Text('Avalie os jogadores'),
-              subtitle: const Text(
-                  'Notas completas ajudam a formar times mais equilibrados.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: onRatings,
-            ),
-          ),
-        ],
-
         const SizedBox(height: 16),
 
         _GeneratorSetting(

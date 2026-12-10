@@ -14,6 +14,7 @@ import '../../../group_settings/presentation/providers/group_settings_provider.d
 import '../../../replays/presentation/providers/replay_access_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../groups/presentation/providers/group_invites_provider.dart';
+import '../../../groups/presentation/providers/ratings_alert_provider.dart';
 import '../../domain/shell_navigation_policy.dart';
 import '../widgets/app_top_bar.dart';
 
@@ -434,6 +435,9 @@ class _MoreSheet extends ConsumerWidget {
     final isAdmin = groupId != null &&
         groupId.isNotEmpty &&
         (account?.isGroupAdmin(groupId) ?? false);
+    final hasIncompleteRatings = isAdmin &&
+        (ref.watch(incompleteRatingsCountProvider(groupId)).valueOrNull ?? 0) >
+            0;
     final settings = groupId != null
         ? ref.watch(groupSettingsProvider(groupId)).valueOrNull
         : null;
@@ -530,7 +534,25 @@ class _MoreSheet extends ConsumerWidget {
                                 SizedBox(
                                   width: itemWidth,
                                   child: PrototypeMenuTile(
-                                    icon: Icon(item.icon),
+                                    icon: item.path == '/app/groups' &&
+                                            hasIncompleteRatings
+                                        ? Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                                Icon(item.icon),
+                                                const Positioned(
+                                                    right: -5,
+                                                    top: -5,
+                                                    child: Icon(
+                                                        Icons
+                                                            .warning_amber_rounded,
+                                                        size: 15,
+                                                        color:
+                                                            AppColors.amber500,
+                                                        semanticLabel:
+                                                            'Avaliações incompletas'))
+                                              ])
+                                        : Icon(item.icon),
                                     title: item.label,
                                     onTap: () {
                                       Navigator.pop(context);

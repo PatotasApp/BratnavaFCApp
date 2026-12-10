@@ -24,6 +24,7 @@ import '../../../../core/share/share_links.dart';
 import '../../../group_spreadsheets/group_spreadsheets.dart';
 import '../../../group_spreadsheets/presentation/spreadsheet_widgets.dart';
 import '../../domain/entities/goalkeeper_ratings.dart';
+import '../providers/ratings_alert_provider.dart';
 
 extension _FirstOrNullExt<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
@@ -761,6 +762,9 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
         section: section,
         onSaved: (dto) async {
           await _dio.put(ApiConstants.playerOps(player.id), data: dto);
+          if (_expandedGroupId != null) {
+            ref.invalidate(incompleteRatingsCountProvider(_expandedGroupId!));
+          }
           _reloadGroup();
         },
         onRemove: (isAdminHere && player.userId != null)
@@ -1749,14 +1753,15 @@ class _GroupContentState extends State<_GroupContent> {
     final onEditRatings = widget.onEditRatings;
     final roleLabels = widget.roleLabels;
     final incompleteRatings = activePlayers
-        .where((p) => p.isGoalkeeper
-            ? p.footworkRating == null ||
-                p.reflexRating == null ||
-                p.positioningRating == null
-            : p.overallRating == null ||
-                p.attackRating == null ||
-                p.defenseRating == null)
-        .length;
+            .where((p) => p.isGoalkeeper
+                ? p.footworkRating == null ||
+                    p.reflexRating == null ||
+                    p.positioningRating == null
+                : p.overallRating == null ||
+                    p.attackRating == null ||
+                    p.defenseRating == null)
+            .length +
+        guestPlayers.where((p) => p.guestStarRating == null).length;
 
     if (groupError != null) {
       return Container(
@@ -1839,24 +1844,10 @@ class _GroupContentState extends State<_GroupContent> {
           _GroupTabBar(
             tab: _tab,
             isDark: isDark,
+            hasIncompleteRatings: incompleteRatings > 0,
             onTab: (t) => setState(() => _tab = t),
           ),
           const SizedBox(height: 16),
-          if (_tab == 0 && incompleteRatings > 0) ...[
-            Card(
-              color: isDark ? AppColors.slate800 : AppColors.green50,
-              child: ListTile(
-                leading: Icon(Icons.star_outline_rounded,
-                    color: isDark ? AppColors.green400 : AppColors.green700),
-                title: const Text('Complete as avaliações'),
-                subtitle: Text(
-                    '$incompleteRatings ${incompleteRatings == 1 ? 'mensalista com avaliação incompleta' : 'mensalistas com avaliações incompletas'}. As notas ajudam a equilibrar os times.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => setState(() => _tab = 1),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
         ],
 
         // ── Tab content ──────────────────────────────────────────────
@@ -1907,6 +1898,18 @@ class _GroupContentState extends State<_GroupContent> {
             roleLabels: roleLabels,
           ),
         ] else ...[
+          if (incompleteRatings > 0) ...[
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 17, color: AppColors.amber500),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      '$incompleteRatings ${incompleteRatings == 1 ? 'jogador tem avaliação incompleta' : 'jogadores têm avaliações incompletas'}. As notas ajudam a equilibrar os times; dados ausentes são estimados no sorteio.',
+                      style: Theme.of(context).textTheme.bodySmall)),
+            ]),
+            const SizedBox(height: 12),
+          ],
           _RatingsTab(
             players: [...activePlayers, ...guestPlayers],
             activePlayerId: activePlayerId,
@@ -2110,11 +2113,13 @@ class _GroupTabBar extends StatelessWidget {
   final int tab;
   final bool isDark;
   final void Function(int) onTab;
+  final bool hasIncompleteRatings;
 
   const _GroupTabBar({
     required this.tab,
     required this.isDark,
     required this.onTab,
+    required this.hasIncompleteRatings,
   });
 
   @override
@@ -2136,6 +2141,7 @@ class _GroupTabBar extends StatelessWidget {
           ),
           _GroupTab(
             label: 'Avaliações',
+            showWarning: hasIncompleteRatings,
             icon: Icons.star_rounded,
             active: tab == 1,
             isDark: isDark,
@@ -2153,6 +2159,7 @@ class _GroupTab extends StatelessWidget {
   final bool active;
   final bool isDark;
   final VoidCallback onTap;
+  final bool showWarning;
 
   const _GroupTab({
     required this.label,
@@ -2160,6 +2167,7 @@ class _GroupTab extends StatelessWidget {
     required this.active,
     required this.isDark,
     required this.onTap,
+    this.showWarning = false,
   });
 
   @override
@@ -2210,6 +2218,11 @@ class _GroupTab extends StatelessWidget {
                           : AppColors.lightTextMuted),
                 ),
               ),
+              if (showWarning) ...[
+                const SizedBox(width: 5),
+                const Icon(Icons.warning_amber_rounded,
+                    size: 15, color: AppColors.amber500),
+              ],
             ],
           ),
         ),
