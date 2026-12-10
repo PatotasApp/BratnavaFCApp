@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/entities/poll_detail.dart';
-import 'poll_option_image.dart';
 
 /// Exibe todas as escolhas e só substitui o voto após confirmação explícita.
 class AdminMultiVotePicker extends StatelessWidget {
@@ -37,16 +36,19 @@ class AdminMultiVotePicker extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(option.text),
-                          for (final image in option.images)
+                          if (option.imageUrl != null &&
+                              option.imageUrl!.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: PollOptionImage(
-                                  source: image,
+                                child: Image.network(
+                                  option.imageUrl!,
                                   height: 100,
                                   width: double.infinity,
                                   fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) =>
+                                      const Icon(Icons.broken_image_outlined),
                                 ),
                               ),
                             ),

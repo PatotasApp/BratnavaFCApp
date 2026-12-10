@@ -6,8 +6,7 @@ class PollOption extends Equatable {
   final String id;
   final String text;
   final String? description;
-  final List<String> images;
-  String? get imageUrl => images.isEmpty ? null : images.first;
+  final String? imageUrl;
   final int sortOrder;
   final int voteCount;
 
@@ -15,7 +14,7 @@ class PollOption extends Equatable {
     required this.id,
     required this.text,
     this.description,
-    this.images = const [],
+    this.imageUrl,
     required this.sortOrder,
     required this.voteCount,
   });
@@ -24,21 +23,13 @@ class PollOption extends Equatable {
         id: j['id'] as String? ?? '',
         text: j['text'] as String? ?? '',
         description: j['description'] as String?,
-        images: j['images'] is List
-            ? (j['images'] as List)
-                .whereType<String>()
-                .where((s) => s.isNotEmpty)
-                .toList()
-            : (j['imageUrl'] is String && (j['imageUrl'] as String).isNotEmpty
-                ? [j['imageUrl'] as String]
-                : const []),
+        imageUrl: j['imageUrl'] as String?,
         sortOrder: j['sortOrder'] as int? ?? 0,
         voteCount: j['voteCount'] as int? ?? 0,
       );
 
   @override
-  List<Object?> get props =>
-      [id, text, description, images, sortOrder, voteCount];
+  List<Object?> get props => [id, voteCount];
 }
 
 // ── PollGuest ──────────────────────────────────────────────────────────────────
@@ -223,25 +214,6 @@ class PollDetail extends Equatable {
         linkedMatchId: (j['linkedMatchId'] ?? j['LinkedMatchId'])?.toString(),
         allowGuests: j['allowGuests'] as bool? ?? false,
       );
-
-  PollDetail preserveOptionImagesFrom(PollDetail previous) {
-    final oldImages = {
-      for (final option in previous.options) option.id: option.images
-    };
-    return copyWith(
-        options: options
-            .map((option) => PollOption(
-                  id: option.id,
-                  text: option.text,
-                  description: option.description,
-                  images: option.images.isEmpty
-                      ? (oldImages[option.id] ?? const [])
-                      : option.images,
-                  sortOrder: option.sortOrder,
-                  voteCount: option.voteCount,
-                ))
-            .toList());
-  }
 
   PollDetail copyWith({
     List<PollOption>? options,
