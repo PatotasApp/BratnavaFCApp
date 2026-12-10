@@ -920,7 +920,7 @@ class _TeamGoalPicker extends StatelessWidget {
       children: [
         Text(title.toUpperCase(),
             style: TextStyle(
-                color: color,
+                color: _visibleTeamColor(context, color),
                 fontWeight: FontWeight.w800,
                 fontSize: 11,
                 letterSpacing: .5)),
@@ -967,7 +967,7 @@ class _AssistPicker extends StatelessWidget {
         Text(
           'Autor do gol',
           style: TextStyle(
-            color: scorerColor,
+            color: _visibleTeamColor(context, scorerColor),
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -986,7 +986,7 @@ class _AssistPicker extends StatelessWidget {
               ? 'Participação no lance (opcional) · $teamName'
               : 'Assistência (opcional) · $teamName',
           style: TextStyle(
-            color: assistColor,
+            color: _visibleTeamColor(context, assistColor),
             fontSize: 12,
             fontWeight: FontWeight.w700,
           ),
@@ -1008,6 +1008,16 @@ class _AssistPicker extends StatelessWidget {
       ],
     );
   }
+}
+
+// Uniformes claros ou escuros podem se confundir com o fundo do tema.
+Color _visibleTeamColor(BuildContext context, Color color) {
+  final foreground = color.computeLuminance();
+  final background = Theme.of(context).colorScheme.surface.computeLuminance();
+  final contrast = (foreground > background)
+      ? (foreground + .05) / (background + .05)
+      : (background + .05) / (foreground + .05);
+  return contrast >= 3 ? color : Theme.of(context).colorScheme.onSurfaceVariant;
 }
 
 class _GoalPlayerButton extends StatelessWidget {
@@ -1033,9 +1043,8 @@ class _GoalPlayerButton extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? 0 : 8),
       child: Material(
-        color: selected
-            ? color.withValues(alpha: .16)
-            : colors.surfaceContainerLow,
+        color:
+            selected ? context.appSuccessContainer : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: disabled ? null : onTap,
@@ -1046,22 +1055,32 @@ class _GoalPlayerButton extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? color : colors.outlineVariant,
+                color: selected ? context.appSuccess : colors.outlineVariant,
               ),
             ),
             child: Row(
               mainAxisSize: compact ? MainAxisSize.min : MainAxisSize.max,
               children: [
-                Icon(Icons.person_rounded, size: 16, color: color),
+                Icon(Icons.person_rounded,
+                    size: 16,
+                    color: selected
+                        ? context.appSuccess
+                        : _visibleTeamColor(context, color)),
                 const SizedBox(width: 7),
                 Flexible(
                     child: Text(player.playerName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: colors.onSurface,
+                            color: selected
+                                ? context.appSuccess
+                                : colors.onSurface,
                             fontWeight: FontWeight.w800,
                             fontSize: 13.5))),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  Icon(Icons.check_circle, size: 16, color: context.appSuccess),
+                ],
               ],
             ),
           ),

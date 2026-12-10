@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:patotas_app/core/theme/app_colors.dart';
 import 'package:patotas_app/core/theme/app_theme.dart';
 import 'package:patotas_app/features/auth/domain/entities/account.dart';
 import 'package:patotas_app/features/auth/presentation/providers/account_store.dart';
@@ -31,10 +32,17 @@ class _AccountStore extends AccountStore {
 }
 
 class _MatchNotifier extends MatchNotifier {
-  _MatchNotifier(String groupId)
+  _MatchNotifier(String groupId, {List<MatchPlayerInfo> players = const []})
       : super(MatchRemoteDataSource(Dio()), groupId, true) {
-    state =
-        MatchState(matchId: 'match', groupId: groupId, step: MatchStep.playing);
+    state = MatchState(
+        matchId: 'match',
+        groupId: groupId,
+        step: MatchStep.playing,
+        participants: players,
+        teamAColor: players.isEmpty
+            ? null
+            : const TeamColorInfo(
+                id: 'white', name: 'branco', hexValue: '#FFFFFF'));
   }
 
   final events = <(String, DateTime?, bool)>[];
@@ -48,12 +56,15 @@ class _MatchNotifier extends MatchNotifier {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   Future<_MatchNotifier> openMatch(WidgetTester tester, String groupId,
       {bool replayCaptureEnabled = false,
-      Future<GroupSettings>? pendingSettings}) async {
+      Future<GroupSettings>? pendingSettings,
+      ThemeData? theme,
+      List<MatchPlayerInfo> players = const []}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final notifier = _MatchNotifier(groupId);
+    final notifier = _MatchNotifier(groupId, players: players);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         accountStoreProvider
@@ -68,10 +79,51 @@ void main() {
         ),
       ],
       child: MaterialApp(
-          theme: AppTheme.light, home: const Scaffold(body: Step4JogoPage())),
+          theme: theme ?? AppTheme.light,
+          home: const Scaffold(body: Step4JogoPage())),
     ));
     await tester.pump();
     return notifier;
+  }
+
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets('seleção de gol fica visível no tema ${brightness.name}',
+        (tester) async {
+      const players = [
+        MatchPlayerInfo(
+            matchPlayerId: 'a',
+            playerId: 'a',
+            playerName: 'Autor',
+            isGoalkeeper: false,
+            isGuest: false,
+            team: 1,
+            inviteResponse: InviteResponse.accepted),
+        MatchPlayerInfo(
+            matchPlayerId: 'b',
+            playerId: 'b',
+            playerName: 'Assistente',
+            isGoalkeeper: false,
+            isGuest: false,
+            team: 1,
+            inviteResponse: InviteResponse.accepted),
+      ];
+      await openMatch(tester, 'patota',
+          theme: brightness == Brightness.light ? AppTheme.light : AppTheme.dark,
+          players: players);
+      final goal = find.text('Gol branco');
+      await tester.ensureVisible(goal);
+      await tester.tap(goal);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Autor'));
+      await tester.pumpAndSettle();
+      final author = find.text('Autor');
+      final context = tester.element(author);
+      expect(tester.widget<Text>(author).style?.color, context.appSuccess);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      await tester.tap(find.text('Assistente'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+    });
   }
 
   testWidgets('aguarda a API antes de decidir como registrar o gol',
