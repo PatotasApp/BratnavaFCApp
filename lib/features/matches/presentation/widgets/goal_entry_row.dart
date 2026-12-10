@@ -38,14 +38,29 @@ class GoalEntryRow extends StatelessWidget {
     final assister = _findAssist();
     final scorerTeam =
         scorer?.team == 1 || scorer?.team == 2 ? scorer!.team : null;
-    final playerTeam = goal.isOwnGoal && scorerTeam != null
-        ? (scorerTeam == 1 ? 2 : 1)
-        : (scorerTeam ?? goal.team);
+    final resolvedScorerTeam =
+        scorerTeam ?? (goal.team == 1 || goal.team == 2 ? goal.team : null);
+    final playerTeam = goal.isOwnGoal && resolvedScorerTeam != null
+        ? (resolvedScorerTeam == 1 ? 2 : 1)
+        : resolvedScorerTeam;
     final isTeamA = playerTeam == 1;
-    final color = isTeamA
-        ? (teamAColor ?? AppColors.blue500)
-        : (teamBColor ?? AppColors.rose500);
-    final teamName = isTeamA ? teamAName : teamBName;
+    final color = playerTeam == null
+        ? Theme.of(context).colorScheme.onSurfaceVariant
+        : isTeamA
+            ? (teamAColor ?? AppColors.blue500)
+            : (teamBColor ?? AppColors.rose500);
+    final teamName = playerTeam == null
+        ? 'Time não identificado'
+        : isTeamA
+            ? teamAName
+            : teamBName;
+    final background = Theme.of(context).colorScheme.surface.computeLuminance();
+    final luminance = color.computeLuminance();
+    final contrast = luminance > background
+        ? (luminance + .05) / (background + .05)
+        : (background + .05) / (luminance + .05);
+    final textColor =
+        contrast < 3 ? Theme.of(context).colorScheme.onSurfaceVariant : color;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 3),
@@ -61,6 +76,10 @@ class GoalEntryRow extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 color: color,
+                border: Border.all(
+                    color: contrast < 3
+                        ? Theme.of(context).colorScheme.outlineVariant
+                        : color),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -123,7 +142,7 @@ class GoalEntryRow extends StatelessWidget {
                         teamName,
                         style: TextStyle(
                             fontSize: 11,
-                            color: color,
+                            color: textColor,
                             fontWeight: FontWeight.w500),
                       ),
                       if (goal.assistName != null) ...[

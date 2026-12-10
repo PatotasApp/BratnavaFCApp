@@ -217,6 +217,9 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
         teamAColor: match.teamAColor?.color ?? AppColors.infoLight,
         teamBColor: match.teamBColor?.color ?? AppColors.rose500,
         onSave: (scorer, assist, seconds, isOwnGoal) async {
+          if (ref.read(matchNotifierProvider).matchId != match.matchId) {
+            return false;
+          }
           setState(() {
             _scorerMpId = scorer.matchPlayerId;
             _assistMpId = assist?.matchPlayerId;
@@ -233,11 +236,13 @@ class _Step4State extends ConsumerState<Step4JogoPage> {
         },
         onSkipScorer: creditedTeam == null
             ? null
-            : () => _triggerReplay(
-                  creditedTeam == 1 ? 'GolTimeA' : 'GolTimeB',
-                  showFeedback: false,
-                  eventTime: clickedAt,
-                ),
+            : () => ref.read(matchNotifierProvider).matchId != match.matchId
+                ? Future.value(false)
+                : _triggerReplay(
+                    creditedTeam == 1 ? 'GolTimeA' : 'GolTimeB',
+                    showFeedback: false,
+                    eventTime: clickedAt,
+                  ),
       ),
     );
   }

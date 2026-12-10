@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../domain/live_match_goals.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -22,6 +23,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
   final String groupId;
   final bool isAdmin;
   Timer? _refreshTimer;
+  int _selectionVersion = 0;
 
   MatchNotifier(this._ds, this.groupId, this.isAdmin)
       : super(const MatchState());
@@ -183,9 +185,14 @@ class MatchNotifier extends StateNotifier<MatchState> {
   // ── Carregamento por step ─────────────────────────────────────────────────
 
   Future<void> _loadStepPayload(String matchId, MatchStep step) async {
+    final selectionVersion = _selectionVersion;
+    bool isCurrent() =>
+        mounted &&
+        selectionVersion == _selectionVersion &&
+        state.matchId == matchId;
     final header =
         await _ds.fetchHeader(groupId, matchId).catchError((_) => null);
-    if (!mounted) return;
+    if (!isCurrent()) return;
     _applyHeader(header);
 
     // O /current stub nem sempre tem `status`, então `step` pode estar errado.
@@ -198,47 +205,42 @@ class MatchNotifier extends StateNotifier<MatchState> {
         final d = await _ds
             .fetchAcceptation(groupId, matchId)
             .catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         _applyAcceptation(d);
       case MatchStep.teams:
         final d = await _ds
             .fetchMatchmaking(groupId, matchId)
             .catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         _applyMatchmaking(d);
       case MatchStep.playing:
         final d = await _ds
             .fetchMatchmaking(groupId, matchId)
             .catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         _applyMatchmaking(d);
         final details = await _ds
             .fetchMatchDetails(groupId, matchId)
             .catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         if (details != null) {
           state = state.copyWith(
             teamAGoals:
                 (details['teamAGoals'] ?? details['TeamAGoals']) as int?,
             teamBGoals:
                 (details['teamBGoals'] ?? details['TeamBGoals']) as int?,
-            goals: [
-              ..._parseGoals(details['goals'] ?? details['Goals']),
-              for (var i = 0;
-                  i <
-                      ((details['quickTeamAGoals'] ??
-                              details['QuickTeamAGoals']) as int? ??
-                          0);
-                  i++)
-                MatchGoal(goalId: 'quick-a-$i', team: 1, isOwnGoal: false),
-              for (var i = 0;
-                  i <
-                      ((details['quickTeamBGoals'] ??
-                              details['QuickTeamBGoals']) as int? ??
-                          0);
-                  i++)
-                MatchGoal(goalId: 'quick-b-$i', team: 2, isOwnGoal: false),
-            ],
+            goals: liveMatchGoals(
+              identified: _parseGoals(details['goals'] ?? details['Goals']),
+              participants: state.participants.isNotEmpty
+                  ? state.participants
+                  : [...state.teamAPlayers, ...state.teamBPlayers],
+              scoreA: (details['teamAGoals'] ?? details['TeamAGoals']) as int?,
+              scoreB: (details['teamBGoals'] ?? details['TeamBGoals']) as int?,
+              quickA: (details['quickTeamAGoals'] ?? details['QuickTeamAGoals'])
+                  as int?,
+              quickB: (details['quickTeamBGoals'] ?? details['QuickTeamBGoals'])
+                  as int?,
+            ),
           );
         }
       case MatchStep.post:
@@ -248,11 +250,11 @@ class MatchNotifier extends StateNotifier<MatchState> {
         final matchmaking = await _ds
             .fetchMatchmaking(groupId, matchId)
             .catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         _applyMatchmaking(matchmaking);
         final d =
             await _ds.fetchPostgame(groupId, matchId).catchError((_) => null);
-        if (!mounted) return;
+        if (!isCurrent()) return;
         _applyPostgame(d);
       default:
         break;
@@ -264,6 +266,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
   /// Carrega estado inicial: cores, config e partida atual.
   Future<void> loadInitial() async {
     if (groupId.isEmpty) return;
+    final selectionVersion = ++_selectionVersion;
     state = state.copyWith(loading: true, error: null);
     try {
       // Carrega cores, configurações e lista de partidas em paralelo.
@@ -278,6 +281,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
         _ds.fetchGroupSettings(groupId).catchError((_) => null),
         _ds.fetchUpcomingMatches(groupId).catchError((_) => <MatchHeaderDto>[]),
       ]);
+      if (!mounted || selectionVersion != _selectionVersion) return;
       if (!mounted) return;
 
       final colors = results[0] as List<TeamColorInfo>;
@@ -380,6 +384,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
       await loadInitial();
       return;
     }
+    final selectionVersion = ++_selectionVersion;
     state = state.copyWith(loading: true, error: null);
     try {
       final results = await Future.wait([
@@ -387,6 +392,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
         _ds.fetchGroupSettings(groupId).catchError((_) => null),
         _ds.fetchUpcomingMatches(groupId).catchError((_) => <MatchHeaderDto>[]),
       ]);
+      if (!mounted || selectionVersion != _selectionVersion) return;
 
       final upcoming = results[2] as List<MatchHeaderDto>;
       final selIdx = upcoming.indexWhere((h) => h.matchId == matchId);
@@ -1081,6 +1087,7 @@ class MatchNotifier extends StateNotifier<MatchState> {
 
   /// Limpa a seleção atual para permitir criar uma nova partida.
   void clearSelection() {
+    _selectionVersion++;
     state = state.copyWith(
       matchId: null,
       step: MatchStep.create,
@@ -1098,7 +1105,13 @@ class MatchNotifier extends StateNotifier<MatchState> {
     final headers = state.upcomingHeaders;
     if (idx < 0 || idx >= headers.length) return;
     final header = headers[idx];
-    state = state.copyWith(
+    final selectionVersion = ++_selectionVersion;
+    state = MatchState(
+      groupId: groupId,
+      loading: true,
+      availableColors: state.availableColors,
+      groupSettings: state.groupSettings,
+      upcomingHeaders: headers,
       selectedMatchIdx: idx,
       matchId: header.matchId,
       step: header.step,
@@ -1111,8 +1124,17 @@ class MatchNotifier extends StateNotifier<MatchState> {
       teamBGoals: header.teamBGoals,
       linkedPollId: header.linkedPollId,
       actualStartTime: header.actualStartTime,
+      gameClockDurationSeconds: header.gameClockDurationSeconds,
+      gameClockElapsedSeconds: header.gameClockElapsedSeconds,
+      gameClockRunningSinceUtc: header.gameClockRunningSinceUtc,
     );
-    await _loadStepPayload(header.matchId, header.step);
+    try {
+      await _loadStepPayload(header.matchId, header.step);
+    } finally {
+      if (mounted && selectionVersion == _selectionVersion) {
+        state = state.copyWith(loading: false);
+      }
+    }
   }
 
   // ── No-show / DidNotPlay ──────────────────────────────────────────────────
