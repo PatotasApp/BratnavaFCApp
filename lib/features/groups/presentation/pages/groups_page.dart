@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../widgets/group_join_requests_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -899,6 +900,12 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
             style: _DarkBtnStyle.solid,
             onTap: _showCreateGroup,
           ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => context.push('/app/join-group'),
+            icon: const Icon(Icons.login),
+            label: const Text('Entrar em uma patota'),
+          ),
         ],
       ),
     );
@@ -917,6 +924,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isAdminHere) GroupJoinRequestsCard(groupId: groupId),
         Visibility(
           visible: false,
           maintainState: false,
@@ -1148,6 +1156,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (isAdminHere) GroupJoinRequestsCard(groupId: groupId),
                         _GroupContent(
                           group: _group,
                           groupLoading: _groupLoading,

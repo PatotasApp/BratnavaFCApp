@@ -219,7 +219,8 @@ class _DiscoveryGroupProfilePageState
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _Pill(icon: Icons.tag_rounded, text: p.code),
+                      if (p.code.isNotEmpty)
+                        _Pill(icon: Icons.tag_rounded, text: p.code),
                       _Pill(
                         icon: Icons.groups_rounded,
                         text: '${p.members} jogadores',

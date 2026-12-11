@@ -122,8 +122,8 @@ class _State extends ConsumerState<GroupDiscoverySettingsCard> {
       builder: (ctx) => AlertDialog(
         title: const Text('Gerar novo código?'),
         content: const Text(
-          'O código atual deixará de funcionar. Quem ainda não entrou na patota '
-          'precisará receber o novo código.',
+          'O código e os links anteriores deixarão de funcionar para novos pedidos. '
+          'As solicitações já enviadas continuarão disponíveis.',
         ),
         actions: [
           TextButton(
@@ -438,6 +438,18 @@ class _State extends ConsumerState<GroupDiscoverySettingsCard> {
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      final url =
+                          '${ShareLinks.baseUrl}/entrar/${Uri.encodeComponent(value.code)}';
+                      shareLink(context, url,
+                          text:
+                              'Solicite entrada na patota pelo PatotasApp. Código: ${value.code}');
+                    },
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Compartilhar link de entrada'),
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(

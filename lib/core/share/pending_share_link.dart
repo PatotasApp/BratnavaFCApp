@@ -10,7 +10,13 @@ class PendingShareLink {
 
   /// Guarda [uri] se for um link compartilhado; ignora qualquer outra rota.
   void remember(Uri uri) {
-    if (ShareTarget.parse(uri) != null) _location = uri.path;
+    final parts = uri.pathSegments;
+    if (ShareTarget.parse(uri) != null ||
+        (parts.length == 2 &&
+            parts.first == 'entrar' &&
+            RegExp(r'^[a-zA-Z0-9]{8}$').hasMatch(parts[1]))) {
+      _location = uri.path;
+    }
   }
 
   /// Devolve o link guardado (uma vez só) ou null.

@@ -19,6 +19,7 @@ import '../../features/team_colors/presentation/pages/team_colors_page.dart';
 import '../../features/history/presentation/pages/history_page.dart';
 import '../../features/history/presentation/pages/match_details_page.dart';
 import '../../features/groups/presentation/pages/groups_page.dart';
+import '../../features/groups/presentation/pages/join_group_page.dart';
 import '../../features/discovery/presentation/pages/discovery_search_page.dart';
 import '../../features/discovery/presentation/pages/discovery_group_profile_page.dart';
 import '../../features/discovery/presentation/pages/discovery_applicants_page.dart';
@@ -327,6 +328,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             '/app/profile/${state.pathParameters['userId']}',
       ),
       GoRoute(
+        path: '/entrar/:code',
+        redirect: (_, state) =>
+            '/app/join-group?code=${Uri.encodeQueryComponent(state.pathParameters['code'] ?? '')}',
+      ),
+      GoRoute(
         path: '/patota/:groupId',
         builder: (_, state) =>
             SharedGroupLinkPage(groupId: state.pathParameters['groupId']!),
@@ -381,6 +387,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               initialMatchId: state.uri.queryParameters['matchId'],
               onboarding: state.uri.queryParameters['tour'] == 'true',
             ),
+          ),
+          GoRoute(
+            path: '/app/join-group',
+            builder: (_, state) => JoinGroupPage(
+                initialCode: state.uri.queryParameters['code'] ?? ''),
           ),
           GoRoute(
             path: '/app/groups',

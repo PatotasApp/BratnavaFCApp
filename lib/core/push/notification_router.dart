@@ -101,6 +101,11 @@ String notificationRoute(String type, Map<String, dynamic> data) {
 
     // ── Grupo / membros ───────────────────────────────────────────────────
 
+    case 'group_join_request':
+      return '/app/groups';
+    case 'group_join_decision':
+      return '/app/join-group';
+
     case 'group_invite':
     case 'group_invite_cancelled':
       return '/app/invites';

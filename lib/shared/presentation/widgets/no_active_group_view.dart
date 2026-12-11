@@ -64,6 +64,18 @@ class NoActiveGroupView extends ConsumerWidget {
                     height: 1.4,
                   ),
             ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: () => context.push('/app/groups?create=true'),
+              icon: const Icon(Icons.add),
+              label: const Text('Criar patota'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/app/join-group'),
+              icon: const Icon(Icons.login),
+              label: const Text('Entrar em uma patota'),
+            ),
             if (hasInProgress) ...[
               const SizedBox(height: 16),
               FilledButton.tonalIcon(

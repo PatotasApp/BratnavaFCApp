@@ -3,6 +3,10 @@ import 'package:patotas_app/features/notifications/domain/entities/app_notificat
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('solicitações de entrada abrem as telas correspondentes', () {
+    expect(notificationRoute('group_join_request', const {}), '/app/groups');
+    expect(notificationRoute('group_join_decision', const {}), '/app/join-group');
+  });
   test('convite para campeonato abre o campeonato indicado', () {
     expect(notificationRoute('championship_invite', {'championshipId': 'c-1'}),
         '/app/championships/c-1');

@@ -646,15 +646,16 @@ class _GroupCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    Text(
-                      item.code,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                        color: colors.onSurfaceVariant,
+                    if (item.code.isNotEmpty)
+                      Text(
+                        item.code,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.5,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 7),
                     Text(
                       '${item.city ?? 'Local não informado'} · '
