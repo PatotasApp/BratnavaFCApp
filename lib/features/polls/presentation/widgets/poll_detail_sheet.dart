@@ -723,12 +723,16 @@ class _OptionTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: active
-                ? (isDark ? AppColors.slate700 : AppColors.slate100)
+                ? (isDark
+                    ? Color.alphaBlend(
+                        AppColors.green500.withValues(alpha: .18),
+                        AppColors.slate800)
+                    : AppColors.green50)
                 : (isDark ? AppColors.slate800 : AppColors.slate50),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active
-                  ? AppColors.slate900
+                  ? (isDark ? AppColors.green400 : AppColors.green600)
                   : (isDark ? AppColors.slate700 : AppColors.slate200),
               width: active ? 1.5 : 1,
             ),
@@ -763,6 +767,13 @@ class _OptionTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (active) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.check_circle,
+                        size: 20,
+                        color:
+                            isDark ? AppColors.green400 : AppColors.green600),
+                  ],
                   if (total > 0) ...[
                     const SizedBox(width: 6),
                     Text('${opt.voteCount} (${(pct * 100).round()}%)',
