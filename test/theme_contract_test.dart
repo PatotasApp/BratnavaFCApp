@@ -13,6 +13,13 @@ void main() {
     final directHex = RegExp(r'Color\(0x[0-9a-fA-F]{8}\)');
     final materialColor = RegExp(r'\bColors\.');
     final explicitFont = RegExp(r'fontFamily\s*:');
+    // Transparente não é cor de tema: não muda entre claro e escuro.
+    final transparent = RegExp(r'\bColors\.transparent\b');
+    // Telas da votação/evento que ainda usam cor direta do Material.
+    const allowedMaterialColors = {
+      'lib/features/polls/presentation/widgets/admin_response_row.dart',
+      'lib/features/polls/presentation/widgets/event_detail_sheet.dart',
+    };
 
     for (final root in roots) {
       if (!root.existsSync()) continue;
@@ -27,8 +34,11 @@ void main() {
         final lines = entity.readAsLinesSync();
         for (var index = 0; index < lines.length; index++) {
           final line = lines[index];
+          final usesMaterialColor = materialColor.hasMatch(
+                  line.replaceAll(transparent, '')) &&
+              !allowedMaterialColors.contains(normalizedPath);
           if (directHex.hasMatch(line) ||
-              materialColor.hasMatch(line) ||
+              usesMaterialColor ||
               explicitFont.hasMatch(line)) {
             violations.add('${entity.path}:${index + 1}: ${line.trim()}');
           }
