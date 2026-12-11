@@ -41,7 +41,8 @@ que só reivindica o próprio host. Por isso um link de dev nunca abre o app de 
   (prod, `applinks:open.patotasapp.com.br`) e `Runner-dev.entitlements` (config `Release-dev`,
   `applinks:open-dev.patotasapp.com.br`). Exige *Associated Domains* ligado nos dois App IDs
   (Apple Developer).
-- Sem o app, o link abre o site, que mostra a mesma página.
+- Sem o app, o site manda o celular para a loja (Google Play ou App Store) antes de carregar a página
+  (BratnavaFCFront `src/share/storeRedirect.ts`). No computador e em dev abre a página pública.
 - Ao trocar o domínio de um ambiente, mudar juntos `SHARE_URL`, `shareHost` e o `applinks:` do iOS.
 
 ## No app
