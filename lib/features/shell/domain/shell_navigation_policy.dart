@@ -32,11 +32,14 @@ String? guestOnlyRedirect({
   const allowedPaths = <String>{
     '/app/match-invitations',
     '/app/account',
+    '/app/groups',
+    '/app/join-group',
     '/app/theme',
     '/app/retrospectiva',
     '/app/conquistas',
   };
   if (allowedPaths.contains(location) ||
+      RegExp(r'^/entrar/[a-zA-Z0-9]{8}$').hasMatch(location) ||
       location.startsWith('/app/guest-match/')) {
     return null;
   }

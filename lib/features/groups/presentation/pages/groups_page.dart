@@ -924,7 +924,11 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isAdminHere) GroupJoinRequestsCard(groupId: groupId),
+        if (isAdminHere)
+          GroupJoinRequestsCard(
+            groupId: groupId,
+            onApproved: () => _openGroup(groupId),
+          ),
         Visibility(
           visible: false,
           maintainState: false,
@@ -1156,7 +1160,11 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (isAdminHere) GroupJoinRequestsCard(groupId: groupId),
+                        if (isAdminHere)
+                          GroupJoinRequestsCard(
+                            groupId: groupId,
+                            onApproved: () => _openGroup(groupId),
+                          ),
                         _GroupContent(
                           group: _group,
                           groupLoading: _groupLoading,

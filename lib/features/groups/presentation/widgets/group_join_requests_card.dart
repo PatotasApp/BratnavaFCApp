@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
 class GroupJoinRequestsCard extends ConsumerStatefulWidget {
-  const GroupJoinRequestsCard({super.key, required this.groupId});
+  const GroupJoinRequestsCard({super.key, required this.groupId, this.onApproved});
   final String groupId;
+  final VoidCallback? onApproved;
   @override
   ConsumerState<GroupJoinRequestsCard> createState() =>
       _GroupJoinRequestsCardState();
@@ -76,6 +77,7 @@ class _GroupJoinRequestsCardState extends ConsumerState<GroupJoinRequestsCard> {
           '/api/group-join-requests/group/${widget.groupId}/${request['id']}/${approve ? 'approve' : 'reject'}',
           data: approve ? {'memberType': memberType} : null);
       await load();
+      if (approve && mounted) widget.onApproved?.call();
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

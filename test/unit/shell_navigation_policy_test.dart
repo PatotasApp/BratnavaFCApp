@@ -132,6 +132,9 @@ void main() {
         '/app/match-invitations',
         '/app/guest-match/partida-1',
         '/app/account',
+        '/app/groups',
+        '/app/join-group',
+        '/entrar/ABCD2345',
         '/app/theme',
       ]) {
         expect(
