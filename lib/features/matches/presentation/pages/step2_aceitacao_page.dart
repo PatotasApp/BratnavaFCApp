@@ -43,8 +43,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
           .whereType<Map>()
           .where((p) =>
               p['isGuest'] == true &&
-              p['userId'] != null &&
-              p['guestHasGroupAccess'] == true &&
+              (p['userId'] == null || p['guestHasGroupAccess'] == true) &&
               p['status'] == 1)
           .toList();
       if (!mounted) return;
@@ -64,7 +63,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                   const ListTile(title: Text('Convidados cadastrados')),
                   if (guests.isEmpty)
                     const ListTile(
-                        title: Text('Nenhum convidado com login disponível.')),
+                        title: Text('Nenhum convidado cadastrado disponível.')),
                   Flexible(
                       child: ListView.builder(
                           shrinkWrap: true,
@@ -76,8 +75,12 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                 players.where((p) => p.playerId == id);
                             final player =
                                 matching.isEmpty ? null : matching.first;
+                            final withoutAccount = guest['userId'] == null;
+                            final alreadyIncluded = withoutAccount && player != null;
                             final invited = player?.hasMatchInvite == true;
-                            final status = !invited
+                            final status = alreadyIncluded
+                                ? 'Na partida'
+                                : !invited
                                 ? null
                                 : switch (player!.inviteResponse) {
                                     InviteResponse.pending => 'Convite enviado',
@@ -91,7 +94,7 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                 title: Text(guest['name']?.toString() ?? ''),
                                 subtitle: status == null ? null : Text(status),
                                 trailing: TextButton(
-                                    onPressed: () async {
+                                    onPressed: alreadyIncluded ? null : () async {
                                       if (invited) {
                                         final confirmed =
                                             await showDialog<bool>(
@@ -138,7 +141,9 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                               .showSnackBar(SnackBar(
                                                   content: Text(invited
                                                       ? 'Convite cancelado.'
-                                                      : 'Convite enviado.')));
+                                                      : withoutAccount
+                                                          ? 'Convidado incluído na partida.'
+                                                          : 'Convite enviado.')));
                                         }
                                       } catch (_) {
                                         if (ctx.mounted) {
@@ -149,7 +154,9 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                                         }
                                       }
                                     },
-                                    child: Text(invited
+                                    child: Text(alreadyIncluded
+                                        ? 'Na partida'
+                                        : invited
                                         ? 'Cancelar convite'
                                         : 'Convidar')));
                           })),

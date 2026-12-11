@@ -41,7 +41,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Respondeu'), findsOneWidget);
-    expect(find.text('Aberto'), findsOneWidget);
+    expect(find.text('Prazo: 16/11/2099 às 12:00'), findsOneWidget);
     expect(find.text('Convidados'), findsOneWidget);
     expect(find.text('21/11/2099'), findsOneWidget);
   });

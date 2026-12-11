@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:patotas_app/core/constants/app_constants.dart';
 import 'package:patotas_app/features/history/presentation/widgets/match_replays_section.dart';
 import 'package:patotas_app/features/replays/domain/entities/replay_clip.dart';
 import 'package:patotas_app/features/replays/domain/utils/replay_clip_time.dart';
@@ -28,7 +29,8 @@ void main() {
         clip(videoUrl: 'https://storage-disabled.local/goal-replays/a.mp4');
     expect(resolveClipUrl(c, 'group', null), isNull);
     final url = resolveClipUrl(c, 'group', 'token de teste')!;
-    expect(url, startsWith('https://api.patotasapp.com.br/'));
+    // Mesma API do ambiente (API_URL do config/*.json).
+    expect(url, startsWith('${AppConstants.apiUrl}/'));
     expect(Uri.parse(url).queryParameters['t'], 'token de teste');
   });
   test('lê horário válido do arquivo sem confundir com o horário de upload',
