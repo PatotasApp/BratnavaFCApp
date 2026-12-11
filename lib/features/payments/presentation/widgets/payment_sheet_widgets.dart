@@ -86,8 +86,10 @@ class SheetField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextField(
         controller: controller,
-        keyboardType: keyboardType == const TextInputType.numberWithOptions(decimal: true)
-            ? TextInputType.number : keyboardType,
+        keyboardType:
+            keyboardType == const TextInputType.numberWithOptions(decimal: true)
+                ? TextInputType.number
+                : keyboardType,
         inputFormatters:
             keyboardType == const TextInputType.numberWithOptions(decimal: true)
                 ? [MoneyInputFormatter()]
@@ -206,26 +208,42 @@ class ActionBtn extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ElevatedButton.icon(
+  Widget build(BuildContext context) => ElevatedButton(
         onPressed: loading ? null : onTap,
-        icon: loading
-            ? SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                    strokeWidth: 1.8, color: foregroundColor),
-              )
-            : Icon(icon, size: 15),
-        label: Text(label,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
           foregroundColor: foregroundColor,
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           elevation: 0,
         ),
+        child: Builder(builder: (context) {
+          final symbol = loading
+              ? SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 1.8, color: foregroundColor))
+              : icon == null
+                  ? null
+                  : Icon(icon, size: 15);
+          return Text.rich(
+            TextSpan(children: [
+              if (symbol != null) ...[
+                WidgetSpan(
+                    alignment: PlaceholderAlignment.middle, child: symbol),
+                const TextSpan(text: ' '),
+              ],
+              TextSpan(text: label),
+            ]),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: foregroundColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w600),
+          );
+        }),
       );
 }
 
