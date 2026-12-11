@@ -49,7 +49,7 @@ class _MatchNotifier extends MatchNotifier {
 
   @override
   Future<bool> publishEvent(String eventType,
-      {DateTime? eventTime, bool replayOnly = false}) async {
+      {DateTime? eventTime, String? goalTime, bool replayOnly = false}) async {
     events.add((eventType, eventTime, replayOnly));
     return true;
   }
