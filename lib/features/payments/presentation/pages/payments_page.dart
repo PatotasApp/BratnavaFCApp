@@ -2547,14 +2547,17 @@ class _ChargeCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Text(charge.name,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.onDark
-                                    : AppColors.slate900,
-                              )),
+                          Flexible(
+                              child: Text(charge.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? AppColors.onDark
+                                        : AppColors.slate900,
+                                  ))),
                           const SizedBox(width: 6),
                           if (charge.isCancelled)
                             _Badge('Cancelada',
@@ -2571,26 +2574,20 @@ class _ChargeCard extends StatelessWidget {
                                 icon: Icons.check_circle_rounded),
                         ]),
                         const SizedBox(height: 2),
-                        // Wrap (não Row) para os metadados quebrarem em telas
-                        // estreitas em vez de espremer/estourar o texto.
+                        Text('R\$ ${charge.amount.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? AppColors.slate400
+                                    : AppColors.slate500)),
+                        const SizedBox(height: 2),
+                        // Mantém os estados agrupados, permitindo quebra em
+                        // telas estreitas sem misturá-los com o valor.
                         Wrap(
                           spacing: 8,
                           runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text('R\$ ${charge.amount.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark
-                                        ? AppColors.slate400
-                                        : AppColors.slate500)),
-                            if (charge.dueDate != null)
-                              Text('Venc. ${_fmtDate(charge.dueDate!)}',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? AppColors.slate400
-                                          : AppColors.slate500)),
                             Text('$paidCt pago${paidCt != 1 ? 's' : ''}',
                                 style: TextStyle(
                                     fontSize: 11,
@@ -2604,23 +2601,38 @@ class _ChargeCard extends StatelessWidget {
                                       fontSize: 11,
                                       color: AppColors.rose500,
                                       fontWeight: FontWeight.w600)),
+                            if (charge.dueDate != null)
+                              Text('Venc. ${_fmtDate(charge.dueDate!)}',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? AppColors.slate400
+                                          : AppColors.slate500)),
                           ],
                         ),
                       ]),
                 ),
                 // Actions
                 if (onEdit != null)
-                  IconButton(
-                      tooltip: 'Editar cobrança',
-                      onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined, size: 18)),
+                  SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: IconButton(
+                          tooltip: 'Editar cobrança',
+                          padding: EdgeInsets.zero,
+                          onPressed: onEdit,
+                          icon: const Icon(Icons.edit_outlined, size: 18))),
+                if (onEdit != null && onBulkDiscount != null)
+                  const SizedBox(width: 6),
                 if (onBulkDiscount != null)
-                  _IconTextBtn(
-                    icon: Icons.monetization_on_outlined,
-                    label: 'Desc.',
-                    isDark: isDark,
-                    onTap: onBulkDiscount!,
-                  ),
+                  SizedBox(
+                      height: 40,
+                      child: _IconTextBtn(
+                        icon: Icons.monetization_on_outlined,
+                        label: 'Desc.',
+                        isDark: isDark,
+                        onTap: onBulkDiscount!,
+                      )),
                 if (onCancel != null)
                   GestureDetector(
                     onTap: onCancel,
@@ -2628,8 +2640,7 @@ class _ChargeCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Icon(Icons.delete_outline,
                           size: 18,
-                          color:
-                              isDark ? AppColors.slate500 : AppColors.slate400),
+                          color: AppColors.rose500),
                     ),
                   ),
                 Icon(
