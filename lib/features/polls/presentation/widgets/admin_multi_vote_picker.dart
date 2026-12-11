@@ -40,13 +40,19 @@ class AdminMultiVotePicker extends StatelessWidget {
                           for (final image in option.images)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: PollOptionImage(
-                                  source: image,
-                                  height: 100,
-                                  width: double.infinity,
-                                  fit: BoxFit.contain,
+                              child: GestureDetector(
+                                onTap: () => showDialog<void>(
+                                  context: context,
+                                  builder: (_) => PollImageViewer(images: [image]),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: PollOptionImage(
+                                    source: image,
+                                    height: 100,
+                                    width: double.infinity,
+                                    fit: BoxFit.contain,
+                                  ),
                                 ),
                               ),
                             ),
