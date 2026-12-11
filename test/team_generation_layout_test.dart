@@ -1,4 +1,5 @@
 import 'package:patotas_app/core/theme/app_theme.dart';
+import 'package:patotas_app/core/theme/app_colors.dart';
 import 'package:patotas_app/features/auth/domain/entities/account.dart';
 import 'package:patotas_app/features/auth/presentation/providers/account_store.dart';
 import 'package:patotas_app/features/group_settings/domain/entities/group_settings.dart';
@@ -21,21 +22,70 @@ class _FakeMatchNotifier extends MatchNotifier {
 }
 
 class _FakeAccountStore extends AccountStore {
-  _FakeAccountStore(super.prefs) {
-    state = const AccountState(
+  _FakeAccountStore(super.prefs, {bool admin = true}) {
+    state = AccountState(
       account: Account(
         userId: 'user-1',
         name: 'Usuário teste',
         email: 'teste@example.com',
-        roles: ['Admin'],
+        roles: admin ? const ['Admin'] : const [],
         activeGroupId: 'group-1',
-        groupAdminIds: ['group-1'],
+        groupAdminIds: admin ? const ['group-1'] : const [],
       ),
     );
   }
 }
 
 void main() {
+  for (final dark in [false, true]) {
+    testWidgets(
+        'mensalista vê nomes dos times branco e preto no tema ${dark ? "escuro" : "claro"}',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final player = MatchPlayerInfo.fromJson({
+        'matchPlayerId': 'mp1',
+        'playerId': 'p1',
+        'playerName': 'Jogador',
+        'team': 1,
+      });
+      final notifier = _FakeMatchNotifier(MatchState(
+        matchId: 'match-1',
+        groupId: 'group-1',
+        step: MatchStep.teams,
+        teamAColor:
+            const TeamColorInfo(id: 'w', name: 'Branco', hexValue: '#ffffff'),
+        teamBColor:
+            const TeamColorInfo(id: 'b', name: 'Preto', hexValue: '#000000'),
+        teamAPlayers: [player],
+      ));
+      await tester.pumpWidget(ProviderScope(
+          overrides: [
+            matchNotifierProvider.overrideWith((ref) => notifier),
+            accountStoreProvider
+                .overrideWith((ref) => _FakeAccountStore(prefs, admin: false)),
+            groupSettingsProvider.overrideWith(
+                (ref, groupId) => Future.value(GroupSettings.defaults())),
+          ],
+          child: MaterialApp(
+              theme: dark ? AppTheme.dark : AppTheme.light,
+              home: const Scaffold(body: Step3MatchmakingPage()))));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      for (final name in ['Branco', 'Preto']) {
+        final text = tester.widget<Text>(find.text(name).first);
+        final foreground = text.style!.color!.computeLuminance();
+        final background =
+            (dark ? AppColors.slate800 : AppColors.slate50).computeLuminance();
+        final ratio =
+            (foreground > background ? foreground + .05 : background + .05) /
+                (foreground < background ? foreground + .05 : background + .05);
+        expect(ratio, greaterThanOrEqualTo(4.5),
+            reason: '$name deve ser legível');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   test('jogadores continuam disponiveis para refazer times apos atribuicao',
       () {
     MatchPlayerInfo player(int index, int team) => MatchPlayerInfo.fromJson({
