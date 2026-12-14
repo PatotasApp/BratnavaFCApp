@@ -97,6 +97,21 @@ class PaymentsRemoteDataSource {
     return _message(res.data);
   }
 
+  Future<void> removeExtraChargePlayer(
+      String groupId, String chargeId, String playerId) async {
+    final res = await _dio.delete(
+        '/api/groups/$groupId/payments/extra-charges/$chargeId/players/$playerId');
+    _throwIfError(res.data);
+  }
+
+  Future<void> updateExtraCharge(
+      String groupId, String chargeId, Map<String, dynamic> dto) async {
+    final res = await _dio.patch(
+        '/api/groups/$groupId/payments/extra-charges/$chargeId/details',
+        data: dto);
+    _throwIfError(res.data);
+  }
+
   Future<String?> cancelExtraCharge(String groupId, String chargeId) async {
     final res =
         await _dio.delete(ApiConstants.extraChargeById(groupId, chargeId));

@@ -47,62 +47,121 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
               p['status'] == 1)
           .toList();
       if (!mounted) return;
-      final existing = [
-        ...ref.read(matchNotifierProvider).acceptedPlayers,
-        ...ref.read(matchNotifierProvider).rejectedPlayers,
-        ...ref.read(matchNotifierProvider).waitingPlayers,
-      ].map((p) => p.playerId).toSet();
       await showModalBottomSheet<void>(
           context: context,
           useSafeArea: true,
-          builder: (ctx) => SafeArea(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const ListTile(title: Text('Convidados cadastrados')),
-                if (guests.isEmpty)
-                  const ListTile(
-                      title: Text('Nenhum convidado cadastrado disponível.')),
-                Flexible(
-                    child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: guests.length,
-                        itemBuilder: (ctx, i) {
-                          final guest = guests[i];
-                          final id = guest['id'].toString();
-                          final already = existing.contains(id);
-                          return ListTile(
-                              title: Text(guest['name']?.toString() ?? ''),
-                              trailing: TextButton(
-                                  onPressed: already
-                                      ? null
-                                      : () async {
-                                          try {
-                                            await dio.post(
-                                                '/api/Matches/group/$groupId/$matchId/guests/$id/invite');
-                                            if (ctx.mounted) Navigator.pop(ctx);
-                                            await ref
-                                                .read(matchNotifierProvider
-                                                    .notifier)
-                                                .refresh();
-                                            if (mounted) {
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(SnackBar(
-                                                      content: Text(guest['userId'] == null
+          builder: (ctx) => Consumer(builder: (context, ref, _) {
+                final state = ref.watch(matchNotifierProvider);
+                final players = [
+                  ...state.acceptedPlayers,
+                  ...state.rejectedPlayers,
+                  ...state.waitingPlayers,
+                  ...state.pendingPlayers,
+                ];
+                return SafeArea(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const ListTile(title: Text('Convidados cadastrados')),
+                  if (guests.isEmpty)
+                    const ListTile(
+                        title: Text('Nenhum convidado cadastrado disponível.')),
+                  Flexible(
+                      child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: guests.length,
+                          itemBuilder: (ctx, i) {
+                            final guest = guests[i];
+                            final id = guest['id'].toString();
+                            final matching =
+                                players.where((p) => p.playerId == id);
+                            final player =
+                                matching.isEmpty ? null : matching.first;
+                            final withoutAccount = guest['userId'] == null;
+                            final alreadyIncluded = withoutAccount && player != null;
+                            final invited = player?.hasMatchInvite == true;
+                            final status = alreadyIncluded
+                                ? 'Na partida'
+                                : !invited
+                                ? null
+                                : switch (player!.inviteResponse) {
+                                    InviteResponse.pending => 'Convite enviado',
+                                    InviteResponse.accepted => 'Convite aceito',
+                                    InviteResponse.declined =>
+                                      'Convite recusado',
+                                    InviteResponse.waiting =>
+                                      'Na lista de espera',
+                                  };
+                            return ListTile(
+                                title: Text(guest['name']?.toString() ?? ''),
+                                subtitle: status == null ? null : Text(status),
+                                trailing: TextButton(
+                                    onPressed: alreadyIncluded ? null : () async {
+                                      if (invited) {
+                                        final confirmed =
+                                            await showDialog<bool>(
+                                          context: ctx,
+                                          builder: (dialogContext) =>
+                                              AlertDialog(
+                                            title:
+                                                const Text('Cancelar convite?'),
+                                            content: const Text(
+                                                'O convidado não poderá responder e, se estiver confirmado, sairá da partida.'),
+                                            actions: [
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          dialogContext, false),
+                                                  child: const Text('Voltar')),
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                          dialogContext, true),
+                                                  child: const Text(
+                                                      'Cancelar convite')),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true || !ctx.mounted) {
+                                          return;
+                                        }
+                                      }
+                                      try {
+                                        final path =
+                                            '/api/Matches/group/$groupId/$matchId/guests/$id/invite';
+                                        if (invited) {
+                                          await dio.delete(path);
+                                        } else {
+                                          await dio.post(path);
+                                        }
+                                        await ref
+                                            .read(
+                                                matchNotifierProvider.notifier)
+                                            .refresh();
+                                        if (ctx.mounted) {
+                                          ScaffoldMessenger.of(ctx)
+                                              .showSnackBar(SnackBar(
+                                                  content: Text(invited
+                                                      ? 'Convite cancelado.'
+                                                      : withoutAccount
                                                           ? 'Convidado incluído na partida.'
                                                           : 'Convite enviado.')));
-                                            }
-                                          } catch (_) {
-                                            if (ctx.mounted) {
-                                              ScaffoldMessenger.of(ctx)
-                                                  .showSnackBar(const SnackBar(
-                                                      content: Text(
-                                                          'Não foi possível enviar o convite.')));
-                                            }
-                                          }
-                                        },
-                                  child: Text(
-                                      already ? 'Na partida' : 'Convidar')));
-                        })),
-              ])));
+                                        }
+                                      } catch (_) {
+                                        if (ctx.mounted) {
+                                          ScaffoldMessenger.of(ctx)
+                                              .showSnackBar(const SnackBar(
+                                                  content: Text(
+                                                      'Não foi possível atualizar o convite.')));
+                                        }
+                                      }
+                                    },
+                                    child: Text(alreadyIncluded
+                                        ? 'Na partida'
+                                        : invited
+                                        ? 'Cancelar convite'
+                                        : 'Convidar')));
+                          })),
+                ]));
+              }));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -312,7 +371,8 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
     }
   }
 
-  Future<void> _showGuestOptions(String groupId, String? matchId, GroupIcons icons) async {
+  Future<void> _showGuestOptions(
+      String groupId, String? matchId, GroupIcons icons) async {
     final choice = await showModalBottomSheet<MatchGuestChoice>(
       context: context,
       showDragHandle: true,
@@ -321,7 +381,9 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
       ),
     );
     if (!mounted) return;
-    if (choice == MatchGuestChoice.existing && matchId != null && matchId.isNotEmpty) {
+    if (choice == MatchGuestChoice.existing &&
+        matchId != null &&
+        matchId.isNotEmpty) {
       await _inviteLinkedGuest(groupId, matchId);
     } else if (choice == MatchGuestChoice.newGuest) {
       await _addGuest(icons);
@@ -408,7 +470,9 @@ class _Step2State extends ConsumerState<Step2AceitacaoPage> {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         key: const Key('call-match-guests-button'),
-                        onPressed: s.mutating ? null : () => _showGuestOptions(gid, s.matchId, icons),
+                        onPressed: s.mutating
+                            ? null
+                            : () => _showGuestOptions(gid, s.matchId, icons),
                         icon: const Icon(Icons.person_add_alt_1_outlined,
                             size: 17),
                         label: const Text('Chamar convidados'),
@@ -946,8 +1010,10 @@ class _PlayerRow extends StatelessWidget {
     return (parts[0][0] + parts.last[0]).toUpperCase();
   }
 
-  // Quem pode agir: admin ou o próprio jogador
-  bool get _canAct => isAdmin || isMe;
+  // O administrador pode responder por qualquer jogador; o convidado precisa
+  // ter sido chamado antes de responder por conta própria.
+  bool get _canAct => (isAdmin && !(isMe && isGuest)) ||
+      (isMe && (!isGuest || player.hasMatchInvite));
 
   @override
   Widget build(BuildContext context) {
@@ -968,6 +1034,23 @@ class _PlayerRow extends StatelessWidget {
 
     final showAccept = _canAct && variant.showAcceptBtn;
     final showReject = _canAct && variant.showRejectBtn;
+    final hasActions = showAccept || showReject;
+    Widget selfBadge() => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: AppColors.accentOf(theme.brightness),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            'Você',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+              color: AppColors.onAccentOf(theme.brightness),
+            ),
+          ),
+        );
     final photoUrl = player.photoUrl?.trim().isNotEmpty == true
         ? player.photoUrl
         : photoUrlOverride;
@@ -1083,53 +1166,9 @@ class _PlayerRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (isMe) ...[
+                      if (isMe && hasActions) ...[
                         const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentOf(theme.brightness),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            'Você',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                              color: AppColors.onAccentOf(theme.brightness),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (isGuest) ...[
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? AppColors.amber500.withValues(alpha: 0.25)
-                                  : AppColors.amber200,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppColors.warning.withValues(alpha: 0.5),
-                              ),
-                            ),
-                            child: const Text(
-                              'Convidado',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.warningLight,
-                              ),
-                            ),
-                          ),
-                        ),
+                        selfBadge(),
                       ],
                     ],
                   ),
@@ -1144,43 +1183,45 @@ class _PlayerRow extends StatelessWidget {
           SizedBox(
             key: ValueKey('match-player-actions-${player.matchPlayerId}'),
             width: _actionsWidth,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: PrototypeLayout.minimumTouchTarget,
-                  child: showReject && showAccept
-                      ? _ActionBtn(
-                          icon: Icons.close,
-                          isDark: isDark,
-                          tooltip: 'Recusar',
-                          enabled: !inviteBusy,
-                          onTap: () => onReject(player.playerId),
-                        )
-                      : null,
-                ),
-                const SizedBox(width: _actionsGap),
-                SizedBox(
-                  width: PrototypeLayout.minimumTouchTarget,
-                  child: showAccept
-                      ? _ActionBtn(
-                          icon: Icons.check,
-                          isDark: isDark,
-                          tooltip: 'Aceitar',
-                          enabled: !inviteBusy,
-                          onTap: () => onAccept(player.playerId),
-                        )
-                      : showReject
-                          ? _ActionBtn(
-                              icon: Icons.close,
-                              isDark: isDark,
-                              tooltip: 'Recusar',
-                              enabled: !inviteBusy,
-                              onTap: () => onReject(player.playerId),
-                            )
-                          : null,
-                ),
-              ],
-            ),
+            child: !hasActions && isMe
+                ? Align(alignment: Alignment.centerRight, child: selfBadge())
+                : Row(
+                    children: [
+                      SizedBox(
+                        width: PrototypeLayout.minimumTouchTarget,
+                        child: showReject && showAccept
+                            ? _ActionBtn(
+                                icon: Icons.close,
+                                isDark: isDark,
+                                tooltip: 'Recusar',
+                                enabled: !inviteBusy,
+                                onTap: () => onReject(player.playerId),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: _actionsGap),
+                      SizedBox(
+                        width: PrototypeLayout.minimumTouchTarget,
+                        child: showAccept
+                            ? _ActionBtn(
+                                icon: Icons.check,
+                                isDark: isDark,
+                                tooltip: 'Aceitar',
+                                enabled: !inviteBusy,
+                                onTap: () => onAccept(player.playerId),
+                              )
+                            : showReject
+                                ? _ActionBtn(
+                                    icon: Icons.close,
+                                    isDark: isDark,
+                                    tooltip: 'Recusar',
+                                    enabled: !inviteBusy,
+                                    onTap: () => onReject(player.playerId),
+                                  )
+                                : null,
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),

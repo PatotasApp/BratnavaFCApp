@@ -393,6 +393,24 @@ class MatchRemoteDataSource {
     await _dio.delete(ApiConstants.matchGoalById(groupId, matchId, goalId));
   }
 
+  Future<void> clearGoalAuthor(
+      String groupId, String matchId, String goalId) async {
+    await _dio.put(
+        '${ApiConstants.matchGoalById(groupId, matchId, goalId)}/clear-author');
+  }
+
+  Future<void> changeQuickGoal(String groupId, String matchId, int team,
+      {Map<String, dynamic>? goal, String? quickGoalId}) async {
+    final baseUrl =
+        '${ApiConstants.matchGoals(groupId, matchId).replaceFirst(RegExp(r'/goals$'), '')}/quick-goals/$team';
+    final url = quickGoalId == null ? baseUrl : '$baseUrl/$quickGoalId';
+    if (goal == null) {
+      await _dio.delete(url);
+    } else {
+      await _dio.put(url, data: goal);
+    }
+  }
+
   Future<void> updateGoal(
     String groupId,
     String matchId,

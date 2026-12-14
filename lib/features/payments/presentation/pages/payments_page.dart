@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/money_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -187,6 +188,7 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage>
         groupId: gid,
         row: row,
         month: month,
+        year: _year,
         isAdmin: isPaymentAdmin,
         onSubmit: (dto) {
           if (isPaymentAdmin) return _ds.upsertMonthly(gid, dto);
@@ -223,6 +225,10 @@ class _PaymentsPageState extends ConsumerState<PaymentsPage>
         charge: charge,
         payment: payment,
         isAdmin: isPaymentAdmin,
+        onRemove: isPaymentAdmin && !charge.isCancelled
+            ? () =>
+                _ds.removeExtraChargePlayer(gid, charge.id, payment.playerId)
+            : null,
         onSubmit: (dto) {
           if (isPaymentAdmin) {
             return _ds.upsertExtraChargePayment(
@@ -711,7 +717,8 @@ class _CaixaViewState extends ConsumerState<_CaixaView> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(
                   controller: amtCtrl,
-                  keyboardType: TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [MoneyInputFormatter()],
+                  keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                       labelText: 'Valor (R\$)', prefixText: 'R\$ ')),
               const SizedBox(height: 12),
@@ -1404,8 +1411,12 @@ class _AdminMonthlyViewState extends State<_AdminMonthlyView> {
   Widget build(BuildContext context) {
     final gridAsync = widget.ref.watch(
         monthlyGridProvider((groupId: widget.groupId, year: widget.year)));
-    final currentMonth =
-        widget.year < DateTime.now().year ? 12 : DateTime.now().month;
+    final now = DateTime.now();
+    final currentMonth = widget.year < now.year
+        ? 12
+        : widget.year == now.year
+            ? now.month
+            : 0;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1552,7 +1563,10 @@ class _UserMonthlyView extends StatelessWidget {
             }
             final now = DateTime.now();
             final visibleMonths = row.months
-                .where((c) => year < now.year || c.month <= now.month)
+                .where((c) =>
+                    year < now.year ||
+                    (year == now.year && c.month <= now.month) ||
+                    c.isPaid)
                 .toList();
 
             return GridView.builder(
@@ -1671,6 +1685,8 @@ class _MonthlyGrid extends StatelessWidget {
 
     Widget monthCell(PlayerRow row, int month) {
       final cell = row.months.where((c) => c.month == month).firstOrNull;
+      final visibleCell =
+          month <= currentMonth || cell?.isPaid == true ? cell : null;
       return Container(
         width: monthColumnWidth,
         height: rowHeight,
@@ -1678,7 +1694,7 @@ class _MonthlyGrid extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: border)),
         ),
-        child: cell == null
+        child: visibleCell == null
             ? Text('—', style: TextStyle(fontSize: 12, color: txtMuted))
             : InkWell(
                 onTap: () => onTap(row, month),
@@ -1687,15 +1703,17 @@ class _MonthlyGrid extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: cell.isPaid ? AppColors.green100 : AppColors.rose50,
+                    color: visibleCell.isPaid
+                        ? AppColors.green100
+                        : AppColors.rose50,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    cell.isPaid
+                    visibleCell.isPaid
                         ? Icons.check_circle_rounded
                         : Icons.cancel_rounded,
                     size: 16,
-                    color: cell.isPaid
+                    color: visibleCell.isPaid
                         ? AppColors.primaryPressed
                         : AppColors.rose400,
                   ),
@@ -1888,7 +1906,7 @@ class _ExtraTab extends ConsumerWidget {
 
 // ── Admin: lista de cobranças ─────────────────────────────────────────────────
 
-class _AdminExtraView extends StatefulWidget {
+class _AdminExtraView extends ConsumerStatefulWidget {
   final String groupId;
   final List<ExtraCharge> charges;
   final List<ExtraCharge> myCharges; // cobranças do próprio financeiro
@@ -1925,11 +1943,84 @@ class _AdminExtraView extends StatefulWidget {
   });
 
   @override
-  State<_AdminExtraView> createState() => _AdminExtraViewState();
+  ConsumerState<_AdminExtraView> createState() => _AdminExtraViewState();
 }
 
-class _AdminExtraViewState extends State<_AdminExtraView> {
+class _AdminExtraViewState extends ConsumerState<_AdminExtraView> {
   final Set<String> _expanded = {};
+
+  Future<void> _editCharge(ExtraCharge charge) async {
+    final name = TextEditingController(text: charge.name);
+    final description = TextEditingController(text: charge.description ?? '');
+    final amount = TextEditingController(
+        text: charge.amount.toStringAsFixed(2).replaceAll('.', ','));
+    final paid = charge.payments.any((p) => p.isPaid);
+    String? error;
+    final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDialogState) => AlertDialog(
+                  title: const Text('Editar cobrança'),
+                  content: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    TextField(
+                        controller: name,
+                        decoration: const InputDecoration(labelText: 'Nome')),
+                    TextField(
+                        controller: description,
+                        decoration:
+                            const InputDecoration(labelText: 'Descrição')),
+                    TextField(
+                        controller: amount,
+                        enabled: !paid,
+                        inputFormatters: [MoneyInputFormatter()],
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                            labelText: 'Valor (R\$)',
+                            helperText: paid
+                                ? 'Não é possível alterar valores já pagos.'
+                                : null)),
+                    if (error != null)
+                      Text(error!, style: const TextStyle(color: Colors.red)),
+                  ])),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Cancelar')),
+                    TextButton(
+                        onPressed: () async {
+                          final value = double.tryParse(
+                              amount.text.trim().replaceAll(',', '.'));
+                          if (name.text.trim().isEmpty ||
+                              value == null ||
+                              value <= 0) {
+                            setDialogState(
+                                () => error = 'Informe nome e valor válido.');
+                            return;
+                          }
+                          try {
+                            await ref
+                                .read(paymentsDsProvider)
+                                .updateExtraCharge(widget.groupId, charge.id, {
+                              'name': name.text.trim(),
+                              'description': description.text.trim(),
+                              'amount': value
+                            });
+                            if (ctx.mounted) Navigator.pop(ctx, true);
+                          } catch (e) {
+                            if (ctx.mounted)
+                              setDialogState(
+                                  () => error = 'Não foi possível salvar: $e');
+                          }
+                        },
+                        child: const Text('Salvar'))
+                  ],
+                )));
+    name.dispose();
+    description.dispose();
+    amount.dispose();
+    if (saved == true && mounted) widget.onRefresh();
+  }
 
   List<ExtraCharge> get _filtered => widget.charges
       .where((c) => c.year == widget.year && c.month == widget.month)
@@ -2081,6 +2172,7 @@ class _AdminExtraViewState extends State<_AdminExtraView> {
                       ? () => widget.onBulkSheet(context, c)
                       : null,
                   onCancel: () => widget.onCancel(context, c.id),
+                  onEdit: c.isCancelled ? null : () => _editCharge(c),
                   onEditPayment: (p) => widget.onOpenSheet(context, c, p),
                 )),
           ],
@@ -2400,6 +2492,7 @@ class _ChargeCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback? onBulkDiscount;
   final VoidCallback? onCancel;
+  final VoidCallback? onEdit;
   final void Function(ExtraChargePayment) onEditPayment;
 
   const _ChargeCard({
@@ -2411,6 +2504,7 @@ class _ChargeCard extends StatelessWidget {
     required this.onToggle,
     this.onBulkDiscount,
     this.onCancel,
+    this.onEdit,
     required this.onEditPayment,
   });
 
@@ -2421,12 +2515,14 @@ class _ChargeCard extends StatelessWidget {
     final border = charge.isCancelled
         ? (isDark ? AppColors.slate700 : AppColors.slate200)
         : finalized
-            ? AppColors.green200
+            ? (isDark ? AppColors.green700 : AppColors.green200)
             : (isDark ? AppColors.slate700 : AppColors.slate200);
     final bgColor = charge.isCancelled
         ? (isDark ? AppColors.slate900 : AppColors.onDark)
         : finalized
-            ? AppColors.green50.withValues(alpha: .5)
+            ? (isDark
+                ? AppColors.slate900
+                : AppColors.green50.withValues(alpha: .5))
             : (isDark ? AppColors.slate900 : AppColors.onDark);
 
     return Opacity(
@@ -2451,14 +2547,17 @@ class _ChargeCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(children: [
-                          Text(charge.name,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isDark
-                                    ? AppColors.onDark
-                                    : AppColors.slate900,
-                              )),
+                          Flexible(
+                              child: Text(charge.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? AppColors.onDark
+                                        : AppColors.slate900,
+                                  ))),
                           const SizedBox(width: 6),
                           if (charge.isCancelled)
                             _Badge('Cancelada',
@@ -2475,30 +2574,26 @@ class _ChargeCard extends StatelessWidget {
                                 icon: Icons.check_circle_rounded),
                         ]),
                         const SizedBox(height: 2),
-                        // Wrap (não Row) para os metadados quebrarem em telas
-                        // estreitas em vez de espremer/estourar o texto.
+                        Text('R\$ ${charge.amount.toStringAsFixed(2)}',
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? AppColors.slate400
+                                    : AppColors.slate500)),
+                        const SizedBox(height: 2),
+                        // Mantém os estados agrupados, permitindo quebra em
+                        // telas estreitas sem misturá-los com o valor.
                         Wrap(
                           spacing: 8,
                           runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text('R\$ ${charge.amount.toStringAsFixed(2)}',
+                            Text('$paidCt pago${paidCt != 1 ? 's' : ''}',
                                 style: TextStyle(
                                     fontSize: 11,
                                     color: isDark
-                                        ? AppColors.slate400
-                                        : AppColors.slate500)),
-                            if (charge.dueDate != null)
-                              Text('Venc. ${_fmtDate(charge.dueDate!)}',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark
-                                          ? AppColors.slate400
-                                          : AppColors.slate500)),
-                            Text('$paidCt pago${paidCt != 1 ? 's' : ''}',
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.primaryPressed,
+                                        ? AppColors.green400
+                                        : AppColors.primaryPressed,
                                     fontWeight: FontWeight.w600)),
                             if (pendCt > 0)
                               Text('$pendCt pendente${pendCt != 1 ? 's' : ''}',
@@ -2506,18 +2601,38 @@ class _ChargeCard extends StatelessWidget {
                                       fontSize: 11,
                                       color: AppColors.rose500,
                                       fontWeight: FontWeight.w600)),
+                            if (charge.dueDate != null)
+                              Text('Venc. ${_fmtDate(charge.dueDate!)}',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark
+                                          ? AppColors.slate400
+                                          : AppColors.slate500)),
                           ],
                         ),
                       ]),
                 ),
                 // Actions
+                if (onEdit != null)
+                  SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: IconButton(
+                          tooltip: 'Editar cobrança',
+                          padding: EdgeInsets.zero,
+                          onPressed: onEdit,
+                          icon: const Icon(Icons.edit_outlined, size: 18))),
+                if (onEdit != null && onBulkDiscount != null)
+                  const SizedBox(width: 6),
                 if (onBulkDiscount != null)
-                  _IconTextBtn(
-                    icon: Icons.monetization_on_outlined,
-                    label: 'Desc.',
-                    isDark: isDark,
-                    onTap: onBulkDiscount!,
-                  ),
+                  SizedBox(
+                      height: 40,
+                      child: _IconTextBtn(
+                        icon: Icons.monetization_on_outlined,
+                        label: 'Desc.',
+                        isDark: isDark,
+                        onTap: onBulkDiscount!,
+                      )),
                 if (onCancel != null)
                   GestureDetector(
                     onTap: onCancel,
@@ -2525,14 +2640,13 @@ class _ChargeCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Icon(Icons.delete_outline,
                           size: 18,
-                          color:
-                              isDark ? AppColors.slate500 : AppColors.slate400),
+                          color: AppColors.rose500),
                     ),
                   ),
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   size: 18,
-                  color: isDark ? AppColors.slate500 : AppColors.slate400,
+                  color: isDark ? AppColors.slate300 : AppColors.slate400,
                 ),
               ]),
             ),
@@ -2633,8 +2747,11 @@ class _PaymentRow extends StatelessWidget {
                             isDark ? AppColors.slate400 : AppColors.slate500)),
                 if (payment.discount > 0)
                   Text('(desc. R\$ ${payment.discount.toStringAsFixed(2)})',
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.primaryPressed)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? AppColors.green400
+                              : AppColors.primaryPressed)),
                 if (payment.paidAt != null)
                   Text('· ${_fmtDate(payment.paidAt!)}',
                       style: TextStyle(
@@ -2653,7 +2770,7 @@ class _PaymentRow extends StatelessWidget {
             onPressed: onEdit,
             style: OutlinedButton.styleFrom(
               side: BorderSide(
-                  color: isDark ? AppColors.slate700 : AppColors.slate200),
+                  color: isDark ? AppColors.slate500 : AppColors.slate200),
               foregroundColor: isDark ? AppColors.slate300 : AppColors.slate600,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               textStyle:

@@ -73,7 +73,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
         'eventIcon': _icon.isNotEmpty ? _icon : null,
         'costType': _costType.isNotEmpty ? _costType : null,
         'costAmount': _amountCtrl.text.isNotEmpty
-            ? double.tryParse(_amountCtrl.text)
+            ? double.tryParse(_amountCtrl.text.replaceAll(',', '.'))
             : null,
         'deadlineDate': _deadlineDateCtrl.text.isNotEmpty
             ? dateInputToApi(_deadlineDateCtrl.text)

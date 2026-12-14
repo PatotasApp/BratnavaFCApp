@@ -24,18 +24,27 @@ class ConquistasPage extends ConsumerStatefulWidget {
 class _ConquistasPageState extends ConsumerState<ConquistasPage> {
   bool _showGroup = false;
   String? _expandedPlayerId;
+  String? _guestGroupId;
 
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountStoreProvider).activeAccount;
     final activePlayer = ref.watch(activePlayerProvider);
-    final groupId = account?.activeGroupId ?? activePlayer?.groupId;
-    final playerId = activePlayer?.playerId ?? account?.activePlayerId;
+    final guestOnly = account?.isGuestOnly ?? false;
+    final guestGroups = guestOnly ? ref.watch(conquistasGroupsProvider) : null;
+    final groups = guestGroups?.valueOrNull ?? const <ConquistasGroup>[];
+    final guestGroup = groups.where((g) => g.id == _guestGroupId).firstOrNull ??
+        groups.firstOrNull;
+    final groupId =
+        account?.activeGroupId ?? activePlayer?.groupId ?? guestGroup?.id;
+    final playerId = activePlayer?.playerId ??
+        account?.activePlayerId ??
+        guestGroup?.playerId;
     final isAdmin =
         groupId != null && (account?.isGroupAdmin(groupId) ?? false);
 
     // "Na temporada": a atual por padrão; dá para ver uma que já passou.
-    final seasons = groupId == null
+    final seasons = groupId == null || guestOnly
         ? null
         : ref.watch(seasonsProvider(groupId)).valueOrNull;
     final seasonKey = 'conquistas:$groupId';
@@ -63,109 +72,149 @@ class _ConquistasPageState extends ConsumerState<ConquistasPage> {
                 : null,
           ),
           Expanded(
-            child: groupId == null || groupId.isEmpty
-                ? const NoActiveGroupView(
-                    message: 'Selecione uma patota para ver as conquistas.',
-                  )
-                : RefreshIndicator(
-                    onRefresh: () async =>
-                        ref.invalidate(groupConquistasProvider(args)),
-                    child: ref.watch(groupConquistasProvider(args)).when(
-                          loading: () => const Center(
-                            child: CircularProgressIndicator(),
-                          ),
-                          error: (error, _) => ListView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(24),
-                            children: [
-                              _MessageState(
-                                icon: Icons.error_outline_rounded,
-                                title: 'Não foi possível carregar',
-                                message: extractDioError(error),
-                              ),
-                            ],
-                          ),
-                          data: (data) {
-                            final own = data.players
-                                .where((item) => item.playerId == playerId)
-                                .firstOrNull;
-                            return ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding:
-                                  const EdgeInsets.fromLTRB(16, 16, 16, 36),
-                              children: [
-                                _HeroCard(
-                                  season: data.seasonName,
-                                  player: own,
-                                  groupName: activePlayer?.groupName,
-                                ),
-                                const SizedBox(height: 8),
-                                SeasonPicker(
-                                  overview: seasons,
-                                  value: selection,
-                                  seasonsOnly: true,
-                                  onChanged: (next) => ref
-                                      .read(seasonSelectionProvider(seasonKey)
-                                          .notifier)
-                                      .state = next,
-                                ),
-                                if (chosen != null && chosen.hasEnded)
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: TextButton.icon(
-                                      onPressed: () => context
-                                          .push('/app/seasons/${chosen.id}'),
-                                      icon: const Icon(
-                                          Icons.emoji_events_outlined),
-                                      label: Text(
-                                          'Retrospectiva de ${chosen.displayName}'),
-                                    ),
+            child: guestOnly && guestGroups?.isLoading == true
+                ? const Center(child: CircularProgressIndicator())
+                : guestOnly && guestGroups?.hasError == true
+                    ? _MessageState(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Não foi possível carregar',
+                        message: extractDioError(guestGroups!.error!))
+                    : groupId == null || groupId.isEmpty
+                        ? const NoActiveGroupView(
+                            message:
+                                'Selecione uma patota para ver as conquistas.',
+                          )
+                        : RefreshIndicator(
+                            onRefresh: () async =>
+                                ref.invalidate(groupConquistasProvider(args)),
+                            child: ref
+                                .watch(groupConquistasProvider(args))
+                                .when(
+                                  loading: () => const Center(
+                                    child: CircularProgressIndicator(),
                                   ),
-                                if (isAdmin) ...[
-                                  const SizedBox(height: 14),
-                                  SegmentedButton<bool>(
-                                    segments: const [
-                                      ButtonSegment(
-                                        value: false,
-                                        icon:
-                                            Icon(Icons.person_outline_rounded),
-                                        label: Text('Minha'),
-                                      ),
-                                      ButtonSegment(
-                                        value: true,
-                                        icon: Icon(Icons.groups_outlined),
-                                        label: Text('Do grupo'),
+                                  error: (error, _) => ListView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    padding: const EdgeInsets.all(24),
+                                    children: [
+                                      _MessageState(
+                                        icon: Icons.error_outline_rounded,
+                                        title: 'Não foi possível carregar',
+                                        message: extractDioError(error),
                                       ),
                                     ],
-                                    selected: {_showGroup},
-                                    onSelectionChanged: (value) => setState(
-                                        () => _showGroup = value.first),
                                   ),
-                                ],
-                                const SizedBox(height: 16),
-                                if (_showGroup && isAdmin)
-                                  _GroupOverview(
-                                    data: data,
-                                    expandedPlayerId: _expandedPlayerId,
-                                    onExpand: (id) => setState(() {
-                                      _expandedPlayerId =
-                                          _expandedPlayerId == id ? null : id;
-                                    }),
-                                  )
-                                else if (own != null)
-                                  ConquistasSection(player: own)
-                                else
-                                  const _MessageState(
-                                    icon: Icons.emoji_events_outlined,
-                                    title: 'Sem histórico ainda',
-                                    message:
-                                        'Jogue partidas pela patota para começar a desbloquear conquistas.',
-                                  ),
-                              ],
-                            );
-                          },
-                        ),
-                  ),
+                                  data: (data) {
+                                    final own = data.players
+                                        .where(
+                                            (item) => item.playerId == playerId)
+                                        .firstOrNull;
+                                    return ListView(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 16, 16, 36),
+                                      children: [
+                                        if (guestOnly && groups.length > 1) ...[
+                                          DropdownButtonFormField<String>(
+                                            initialValue: guestGroup?.id,
+                                            decoration: const InputDecoration(
+                                                labelText: 'Patota'),
+                                            items: [
+                                              for (final group in groups)
+                                                DropdownMenuItem(
+                                                    value: group.id,
+                                                    child: Text(group.name,
+                                                        overflow: TextOverflow
+                                                            .ellipsis))
+                                            ],
+                                            onChanged: (value) => setState(() {
+                                              _guestGroupId = value;
+                                              _showGroup = false;
+                                              _expandedPlayerId = null;
+                                            }),
+                                          ),
+                                          const SizedBox(height: 16),
+                                        ],
+                                        _HeroCard(
+                                          season: data.seasonName,
+                                          player: own,
+                                          groupName: activePlayer?.groupName ??
+                                              guestGroup?.name,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        SeasonPicker(
+                                          overview: seasons,
+                                          value: selection,
+                                          seasonsOnly: true,
+                                          onChanged: (next) => ref
+                                              .read(seasonSelectionProvider(
+                                                      seasonKey)
+                                                  .notifier)
+                                              .state = next,
+                                        ),
+                                        if (chosen != null && chosen.hasEnded)
+                                          Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: TextButton.icon(
+                                              onPressed: () => context.push(
+                                                  '/app/seasons/${chosen.id}'),
+                                              icon: const Icon(
+                                                  Icons.emoji_events_outlined),
+                                              label: Text(
+                                                  'Retrospectiva de ${chosen.displayName}'),
+                                            ),
+                                          ),
+                                        if (isAdmin) ...[
+                                          const SizedBox(height: 14),
+                                          SegmentedButton<bool>(
+                                            segments: const [
+                                              ButtonSegment(
+                                                value: false,
+                                                icon: Icon(Icons
+                                                    .person_outline_rounded),
+                                                label: Text('Minha'),
+                                              ),
+                                              ButtonSegment(
+                                                value: true,
+                                                icon:
+                                                    Icon(Icons.groups_outlined),
+                                                label: Text('Do grupo'),
+                                              ),
+                                            ],
+                                            selected: {_showGroup},
+                                            onSelectionChanged: (value) =>
+                                                setState(() =>
+                                                    _showGroup = value.first),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 16),
+                                        if (_showGroup && isAdmin)
+                                          _GroupOverview(
+                                            data: data,
+                                            expandedPlayerId: _expandedPlayerId,
+                                            onExpand: (id) => setState(() {
+                                              _expandedPlayerId =
+                                                  _expandedPlayerId == id
+                                                      ? null
+                                                      : id;
+                                            }),
+                                          )
+                                        else if (own != null)
+                                          ConquistasSection(player: own)
+                                        else
+                                          const _MessageState(
+                                            icon: Icons.emoji_events_outlined,
+                                            title: 'Sem histórico ainda',
+                                            message:
+                                                'Jogue partidas pela patota para começar a desbloquear conquistas.',
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                          ),
           ),
         ],
       ),

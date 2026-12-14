@@ -14,6 +14,9 @@ import '../../../group_settings/presentation/providers/group_settings_provider.d
 import '../../../replays/presentation/providers/replay_access_provider.dart';
 import '../../../notifications/presentation/providers/notifications_provider.dart';
 import '../../../groups/presentation/providers/group_invites_provider.dart';
+import '../../../groups/presentation/providers/ratings_alert_provider.dart';
+import '../../../retrospective/presentation/providers/retrospective_provider.dart';
+import '../../../conquistas/presentation/providers/conquistas_provider.dart';
 import '../../domain/shell_navigation_policy.dart';
 import '../widgets/app_top_bar.dart';
 
@@ -102,6 +105,12 @@ class _ShellPageState extends ConsumerState<ShellPage>
     ref.invalidate(notifUnreadCountProvider);
     ref.invalidate(myGroupInvitesProvider);
     ref.invalidate(myGroupInviteCountProvider);
+    ref.invalidate(retrospectiveGroupsProvider);
+    ref.invalidate(conquistasGroupsProvider);
+    final groupId = ref.read(accountStoreProvider).activeAccount?.activeGroupId;
+    if (groupId != null && groupId.isNotEmpty) {
+      ref.invalidate(retrospectiveAccessProvider(groupId));
+    }
   }
 
   int _selectedIndex(BuildContext context) {
@@ -118,9 +127,38 @@ class _ShellPageState extends ConsumerState<ShellPage>
     final account = ref.watch(accountStoreProvider).activeAccount;
     final guestOnly = account?.isGuestOnly ?? false;
     final homePath = guestOnly ? '/app/match-invitations' : '/app';
-    final tabs = guestOnly ? _guestTabs : _tabs;
+    final guestHasRetrospective = guestOnly &&
+        (ref.watch(retrospectiveGroupsProvider).valueOrNull?.isNotEmpty ??
+            false);
+    final guestHasConquistas = guestOnly &&
+        (ref.watch(conquistasGroupsProvider).valueOrNull?.isNotEmpty ?? false);
+    final tabs = guestOnly
+        ? [
+            _guestTabs[0],
+            if (guestHasConquistas)
+              const _TabItem(
+                  icon: Icons.emoji_events_outlined,
+                  activeIcon: Icons.emoji_events,
+                  label: 'Conquistas',
+                  path: '/app/conquistas'),
+            if (guestHasRetrospective)
+              const _TabItem(
+                  icon: Icons.auto_awesome_outlined,
+                  activeIcon: Icons.auto_awesome,
+                  label: 'Retrospectiva',
+                  path: '/app/retrospectiva',
+                  isNew: true),
+            _guestTabs[1],
+          ]
+        : _tabs;
     final selected = guestOnly
-        ? (location == '/app/account' || location == '/app/theme' ? 1 : 0)
+        ? (location == '/app/account' || location == '/app/theme'
+            ? tabs.length - 1
+            : location == '/app/conquistas' && guestHasConquistas
+                ? 1
+                : location == '/app/retrospectiva' && guestHasRetrospective
+                    ? (guestHasConquistas ? 2 : 1)
+                    : 0)
         : _selectedIndex(context);
     // Key forces full widget subtree recreation on account switch, clearing
     // any widget-local state (timers, refresh flags) from the previous account.
@@ -190,12 +228,14 @@ class _TabItem {
   final IconData activeIcon;
   final String label;
   final String path;
+  final bool isNew;
 
   const _TabItem({
     required this.icon,
     required this.activeIcon,
     required this.label,
     required this.path,
+    this.isNew = false,
   });
 }
 
@@ -260,13 +300,31 @@ class _PrototypeBottomNavigation extends StatelessWidget {
                                     : AppColors.transparent,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(
-                                selected ? item.activeIcon : item.icon,
-                                size: 19,
-                                color: selected
-                                    ? theme.colorScheme.onPrimaryContainer
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
+                              child: Stack(clipBehavior: Clip.none, children: [
+                                Icon(selected ? item.activeIcon : item.icon,
+                                    size: 19,
+                                    color: selected
+                                        ? theme.colorScheme.onPrimaryContainer
+                                        : theme.colorScheme.onSurfaceVariant),
+                                if (item.isNew)
+                                  Positioned(
+                                      right: -18,
+                                      top: -5,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 3, vertical: 1),
+                                        decoration: BoxDecoration(
+                                            color: theme.colorScheme.primary,
+                                            borderRadius:
+                                                BorderRadius.circular(5)),
+                                        child: Text('Novo',
+                                            style: TextStyle(
+                                                fontSize: 7,
+                                                fontWeight: FontWeight.bold,
+                                                color: theme
+                                                    .colorScheme.onPrimary)),
+                                      )),
+                              ]),
                             ),
                             const SizedBox(height: 3),
                             Text(
@@ -430,10 +488,16 @@ class _MoreSheet extends ConsumerWidget {
     // responde 403. Ver dashboard_page para o diagnóstico completo.
     final groupId = account?.activeGroupId ?? activePlayer?.groupId;
     final canSeeReplays = ref.watch(activeGroupReplayUiProvider);
+    final canSeeRetrospective = groupId != null &&
+        groupId.isNotEmpty &&
+        (ref.watch(retrospectiveAccessProvider(groupId)).valueOrNull ?? false);
 
     final isAdmin = groupId != null &&
         groupId.isNotEmpty &&
         (account?.isGroupAdmin(groupId) ?? false);
+    final hasIncompleteRatings = isAdmin &&
+        (ref.watch(incompleteRatingsCountProvider(groupId)).valueOrNull ?? 0) >
+            0;
     final settings = groupId != null
         ? ref.watch(groupSettingsProvider(groupId)).valueOrNull
         : null;
@@ -496,6 +560,7 @@ class _MoreSheet extends ConsumerWidget {
                           canSeeReplays: canSeeReplays,
                           canSeeApplicants: canSeeApplicants,
                           isGroupGuest: activePlayer?.isGuest ?? false,
+                          canSeeRetrospective: canSeeRetrospective,
                         ))) ...[
                       Text(
                         group.label.toUpperCase(),
@@ -519,6 +584,7 @@ class _MoreSheet extends ConsumerWidget {
                               canSeeReplays: canSeeReplays,
                               canSeeApplicants: canSeeApplicants,
                               isGroupGuest: activePlayer?.isGuest ?? false,
+                              canSeeRetrospective: canSeeRetrospective,
                             );
                           });
 
@@ -531,7 +597,19 @@ class _MoreSheet extends ConsumerWidget {
                                   width: itemWidth,
                                   child: PrototypeMenuTile(
                                     icon: Icon(item.icon),
+                                    badgeIcon: item.path == '/app/groups' &&
+                                            hasIncompleteRatings
+                                        ? const Icon(Icons.warning_rounded,
+                                            size: 15,
+                                            color: AppColors.amber500,
+                                            semanticLabel:
+                                                'Avaliações incompletas')
+                                        : null,
                                     title: item.label,
+                                    badgeLabel:
+                                        item.path == '/app/retrospectiva'
+                                            ? 'Novo'
+                                            : null,
                                     onTap: () {
                                       Navigator.pop(context);
                                       context.go(item.path);

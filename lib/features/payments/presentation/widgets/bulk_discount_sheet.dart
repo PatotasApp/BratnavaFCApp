@@ -45,7 +45,7 @@ class _BulkDiscountSheetState extends State<BulkDiscountSheet> {
   }
 
   Future<void> _submit() async {
-    final discount = double.tryParse(_discCtrl.text) ?? 0;
+    final discount = double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0;
     if (discount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Informe um valor de desconto'),
@@ -95,7 +95,7 @@ class _BulkDiscountSheetState extends State<BulkDiscountSheet> {
     final sub = isDark ? AppColors.slate400 : AppColors.slate500;
     final allPlayers = widget.charge.payments;
     final allSelected = _selected.length == allPlayers.length;
-    final discount = double.tryParse(_discCtrl.text) ?? 0;
+    final discount = double.tryParse(_discCtrl.text.replaceAll(',', '.')) ?? 0;
 
     return SheetContainer(
       isDark: isDark,

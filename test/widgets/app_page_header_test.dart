@@ -60,6 +60,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final brightness in [Brightness.light, Brightness.dark]) {
+    testWidgets(
+        'ícone informativo difere do botão voltar em ${brightness.name}',
+        (tester) async {
+      var wentBack = false;
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: brightness),
+        home: Scaffold(
+            body: AppPageHeader(
+          title: 'Pagamentos',
+          icon: Icons.payments_outlined,
+          onBack: () => wentBack = true,
+        )),
+      ));
+      final identity = find.byIcon(Icons.payments_outlined);
+      final container = tester.widget<Container>(
+          find.ancestor(of: identity, matching: find.byType(Container)).first);
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.shape, BoxShape.circle);
+      expect(decoration.border, isNull);
+      await tester.tap(identity);
+      expect(wentBack, isFalse);
+      await tester.tap(find.byTooltip('Voltar'));
+      expect(wentBack, isTrue);
+    });
+  }
+
   testWidgets('detail header fits a compact phone width', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;

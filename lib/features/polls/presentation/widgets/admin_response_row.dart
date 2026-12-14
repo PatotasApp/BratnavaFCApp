@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/poll_detail.dart';
+import 'poll_option_image.dart';
 
 class AdminResponseRow extends StatelessWidget {
   const AdminResponseRow(
@@ -83,7 +84,18 @@ class AdminSingleVotePicker extends StatelessWidget {
       tooltip: 'Alterar resposta',
       onSelected: onSelected,
       itemBuilder: (_) => options
-          .map((o) => PopupMenuItem<String>(value: o.id, child: Text(o.text)))
+          .map((o) => PopupMenuItem<String>(
+              value: o.id,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (final image in o.images) ...[
+                  ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: PollOptionImage(
+                          source: image, width: 40, height: 40)),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(child: Text(o.text)),
+              ])))
           .toList(),
       child: Container(
         constraints: const BoxConstraints(minHeight: 36, maxWidth: 145),

@@ -52,6 +52,7 @@
                 <data android:scheme="https" android:host="${shareHost}"/>
                 <data android:pathPrefix="/perfil/"/>
                 <data android:pathPrefix="/patota/"/>
+                <data android:pathPrefix="/entrar/"/>
                 <data android:pathPrefix="/partida/"/>
                 <data android:pathPrefix="/votacao/"/>
                 <data android:pathPrefix="/campeonato/"/>

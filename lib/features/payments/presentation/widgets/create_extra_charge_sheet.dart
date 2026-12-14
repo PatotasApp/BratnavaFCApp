@@ -58,7 +58,7 @@ class _CreateExtraChargeSheetState extends State<CreateExtraChargeSheet> {
 
   Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
-    final amount = double.tryParse(_amountCtrl.text);
+    final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '.'));
 
     if (name.isEmpty || amount == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

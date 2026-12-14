@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../widgets/group_join_requests_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,6 +25,7 @@ import '../../../../core/share/share_links.dart';
 import '../../../group_spreadsheets/group_spreadsheets.dart';
 import '../../../group_spreadsheets/presentation/spreadsheet_widgets.dart';
 import '../../domain/entities/goalkeeper_ratings.dart';
+import '../providers/ratings_alert_provider.dart';
 
 extension _FirstOrNullExt<T> on Iterable<T> {
   T? get firstOrNull => isEmpty ? null : first;
@@ -228,10 +230,12 @@ final _dioProv = Provider<Dio>((ref) => ref.watch(dioProvider));
 
 class GroupsPage extends ConsumerStatefulWidget {
   final bool openCreateSheet;
+  final bool openRatings;
 
   const GroupsPage({
     super.key,
     this.openCreateSheet = false,
+    this.openRatings = false,
   });
 
   @override
@@ -451,8 +455,9 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
         if (mounted) _showCreateGroup();
       });
     }
-    _loadMine().then((_) {
-      _loadAdminGroups();
+    _loadMine().then((_) async {
+      await _loadAdminGroups();
+      if (!mounted) return;
       if (_myGroups.length == 1) {
         _openGroup(_myGroups.first['groupId']!);
       }
@@ -758,6 +763,9 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
         section: section,
         onSaved: (dto) async {
           await _dio.put(ApiConstants.playerOps(player.id), data: dto);
+          if (_expandedGroupId != null) {
+            ref.invalidate(incompleteRatingsCountProvider(_expandedGroupId!));
+          }
           _reloadGroup();
         },
         onRemove: (isAdminHere && player.userId != null)
@@ -892,6 +900,12 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
             style: _DarkBtnStyle.solid,
             onTap: _showCreateGroup,
           ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => context.push('/app/join-group'),
+            icon: const Icon(Icons.login),
+            label: const Text('Entrar em uma patota'),
+          ),
         ],
       ),
     );
@@ -910,6 +924,11 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isAdminHere)
+          GroupJoinRequestsCard(
+            groupId: groupId,
+            onApproved: () => _openGroup(groupId),
+          ),
         Visibility(
           visible: false,
           maintainState: false,
@@ -1045,6 +1064,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
             paymentMap: _paymentMap,
             icons: icons,
             isDark: isDark,
+            initialRatings: widget.openRatings,
             onEditPlayer: _showEditPlayer,
             onEditRatings: (p) =>
                 _showEditPlayer(p, section: _EditSection.ratings),
@@ -1140,6 +1160,11 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (isAdminHere)
+                          GroupJoinRequestsCard(
+                            groupId: groupId,
+                            onApproved: () => _openGroup(groupId),
+                          ),
                         _GroupContent(
                           group: _group,
                           groupLoading: _groupLoading,
@@ -1153,6 +1178,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                           paymentMap: _paymentMap,
                           icons: expandedIcons,
                           isDark: isDark,
+                          initialRatings: widget.openRatings,
                           onEditPlayer: _showEditPlayer,
                           onEditRatings: (p) =>
                               _showEditPlayer(p, section: _EditSection.ratings),
@@ -1672,6 +1698,7 @@ class _SmallBtn extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _GroupContent extends StatefulWidget {
+  final bool initialRatings;
   final _GroupDto? group;
   final bool groupLoading;
   final String? groupError;
@@ -1693,6 +1720,7 @@ class _GroupContent extends StatefulWidget {
   final Map<String, List<String>> roleLabels;
 
   const _GroupContent({
+    this.initialRatings = false,
     required this.group,
     required this.groupLoading,
     required this.groupError,
@@ -1719,6 +1747,12 @@ class _GroupContentState extends State<_GroupContent> {
   int _playerFilter = 0; // 0 = Mensalistas, 1 = Convidados, 2 = Inativos
 
   @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialRatings ? 1 : 0;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final group = widget.group;
     final groupLoading = widget.groupLoading;
@@ -1735,6 +1769,15 @@ class _GroupContentState extends State<_GroupContent> {
     final onEditPlayer = widget.onEditPlayer;
     final onEditRatings = widget.onEditRatings;
     final roleLabels = widget.roleLabels;
+    final incompleteRatings = activePlayers
+        .where((p) => p.isGoalkeeper
+            ? p.footworkRating == null ||
+                p.reflexRating == null ||
+                p.positioningRating == null
+            : p.overallRating == null ||
+                p.attackRating == null ||
+                p.defenseRating == null)
+        .length;
 
     if (groupError != null) {
       return Container(
@@ -1817,6 +1860,7 @@ class _GroupContentState extends State<_GroupContent> {
           _GroupTabBar(
             tab: _tab,
             isDark: isDark,
+            hasIncompleteRatings: incompleteRatings > 0,
             onTab: (t) => setState(() => _tab = t),
           ),
           const SizedBox(height: 16),
@@ -1870,6 +1914,18 @@ class _GroupContentState extends State<_GroupContent> {
             roleLabels: roleLabels,
           ),
         ] else ...[
+          if (incompleteRatings > 0) ...[
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 17, color: AppColors.amber500),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(
+                      '$incompleteRatings ${incompleteRatings == 1 ? 'mensalista tem avaliação incompleta' : 'mensalistas têm avaliações incompletas'}. As notas ajudam a equilibrar os times; dados ausentes são estimados no sorteio.',
+                      style: Theme.of(context).textTheme.bodySmall)),
+            ]),
+            const SizedBox(height: 12),
+          ],
           _RatingsTab(
             players: [...activePlayers, ...guestPlayers],
             activePlayerId: activePlayerId,
@@ -2073,11 +2129,13 @@ class _GroupTabBar extends StatelessWidget {
   final int tab;
   final bool isDark;
   final void Function(int) onTab;
+  final bool hasIncompleteRatings;
 
   const _GroupTabBar({
     required this.tab,
     required this.isDark,
     required this.onTab,
+    required this.hasIncompleteRatings,
   });
 
   @override
@@ -2099,6 +2157,7 @@ class _GroupTabBar extends StatelessWidget {
           ),
           _GroupTab(
             label: 'Avaliações',
+            showWarning: hasIncompleteRatings,
             icon: Icons.star_rounded,
             active: tab == 1,
             isDark: isDark,
@@ -2116,6 +2175,7 @@ class _GroupTab extends StatelessWidget {
   final bool active;
   final bool isDark;
   final VoidCallback onTap;
+  final bool showWarning;
 
   const _GroupTab({
     required this.label,
@@ -2123,6 +2183,7 @@ class _GroupTab extends StatelessWidget {
     required this.active,
     required this.isDark,
     required this.onTap,
+    this.showWarning = false,
   });
 
   @override
@@ -2161,6 +2222,11 @@ class _GroupTab extends StatelessWidget {
                         : AppColors.lightTextMuted),
               ),
               const SizedBox(width: 6),
+              if (showWarning) ...[
+                const Icon(Icons.warning_amber_rounded,
+                    size: 15, color: AppColors.amber500),
+                const SizedBox(width: 5),
+              ],
               Text(
                 label,
                 style: TextStyle(

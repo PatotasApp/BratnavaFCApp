@@ -106,8 +106,7 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
       if (maxPerTeam >= 1 && _playersPerTeam > maxPerTeam) {
         _playersPerTeam = maxPerTeam;
       }
-      if ((_strategyType == 3 && !s.canGenerateByAlgorithm) ||
-          (_strategyType == 5 && !s.canGenerateByProfile)) {
+      if (_strategyType == 3 && !s.canGenerateByAlgorithm) {
         _strategyType = 1;
       }
 
@@ -224,8 +223,7 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
 
     final showGenerateButton = _isAdmin && _tab == _FormationTab.gerar;
     final selectedStrategyEnabled =
-        (_strategyType != 3 || s.canGenerateByAlgorithm) &&
-            (_strategyType != 5 || s.canGenerateByProfile);
+        _strategyType != 3 || s.canGenerateByAlgorithm;
 
     return Column(
       children: [
@@ -286,8 +284,6 @@ class _Step3State extends ConsumerState<Step3MatchmakingPage> {
             playersPerTeam: _playersPerTeam,
             includeGoalkeepers: _includeGoalkeepers,
             acceptedCount: s.formationPlayers.length,
-            canGenerateByProfile: s.canGenerateByProfile,
-            profileBlockedReason: s.profileGenerationBlockedReason,
             canGenerateByAlgorithm: s.canGenerateByAlgorithm,
             algorithmBlockedReason: s.algorithmGenerationBlockedReason,
             icons: icons,
@@ -557,8 +553,6 @@ class _GeneratorPanel extends StatelessWidget {
   final int playersPerTeam;
   final bool includeGoalkeepers;
   final int acceptedCount;
-  final bool canGenerateByProfile;
-  final String? profileBlockedReason;
   final bool canGenerateByAlgorithm;
   final String? algorithmBlockedReason;
   final GroupIcons icons;
@@ -571,8 +565,6 @@ class _GeneratorPanel extends StatelessWidget {
     required this.playersPerTeam,
     required this.includeGoalkeepers,
     required this.acceptedCount,
-    required this.canGenerateByProfile,
-    required this.profileBlockedReason,
     required this.canGenerateByAlgorithm,
     required this.algorithmBlockedReason,
     required this.icons,
@@ -639,7 +631,7 @@ class _GeneratorPanel extends StatelessWidget {
                 strategy: _kStrategies.last,
                 selected: _kStrategies.last.id == strategyType,
                 wide: true,
-                enabled: canGenerateByProfile,
+                enabled: true,
                 onTap: () => onStrategy(_kStrategies.last.id),
               ),
             ],
@@ -654,15 +646,6 @@ class _GeneratorPanel extends StatelessWidget {
                 'Finalize ao menos 3 partidas para liberar este método.',
           ),
         ],
-        if (!canGenerateByProfile) ...[
-          const SizedBox(height: 8),
-          _StrategyBlockedNotice(
-            title: 'Por perfil indisponível',
-            message: profileBlockedReason ??
-                'Complete o perfil de todos os jogadores de linha.',
-          ),
-        ],
-
         const SizedBox(height: 16),
 
         _GeneratorSetting(
@@ -3106,7 +3089,9 @@ class _TeamColorsLine extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _TeamColorName(color: teamA, fallback: 'Time A')),
+          Expanded(
+              child: _TeamColorName(
+                  color: teamA, fallback: 'Time A', isDark: isDark)),
           Text(
             'vs',
             style: TextStyle(
@@ -3122,6 +3107,7 @@ class _TeamColorsLine extends StatelessWidget {
                 color: teamB,
                 fallback: 'Time B',
                 reverse: true,
+                isDark: isDark,
               ),
             ),
           ),
@@ -3135,22 +3121,39 @@ class _TeamColorName extends StatelessWidget {
   final TeamColorInfo? color;
   final String fallback;
   final bool reverse;
+  final bool isDark;
 
   const _TeamColorName({
     required this.color,
     required this.fallback,
+    required this.isDark,
     this.reverse = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final name = color?.name ?? fallback;
+    final teamColor = color?.color ?? AppColors.slate300;
+    final background = isDark ? AppColors.slate800 : AppColors.slate50;
+    final foreground = teamColor.computeLuminance();
+    final backgroundLuminance = background.computeLuminance();
+    final contrast = (foreground > backgroundLuminance
+            ? foreground + 0.05
+            : backgroundLuminance + 0.05) /
+        (foreground < backgroundLuminance
+            ? foreground + 0.05
+            : backgroundLuminance + 0.05);
+    final readableColor = contrast >= 4.5
+        ? teamColor
+        : (isDark ? AppColors.slate100 : AppColors.slate900);
     final dot = Container(
       width: 16,
       height: 16,
       decoration: BoxDecoration(
-        color: color?.color ?? AppColors.slate300,
+        color: teamColor,
         shape: BoxShape.circle,
+        border:
+            Border.all(color: isDark ? AppColors.slate500 : AppColors.slate400),
       ),
     );
     final text = Flexible(
@@ -3161,7 +3164,7 @@ class _TeamColorName extends StatelessWidget {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          color: color?.color ?? AppColors.slate600,
+          color: readableColor,
         ),
       ),
     );

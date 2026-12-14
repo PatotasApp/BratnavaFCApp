@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../../core/utils/money_input.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_input_utils.dart';
 
@@ -263,7 +264,8 @@ class PollCostPicker extends StatelessWidget {
           const SizedBox(height: 8),
           TextFormField(
             controller: amountCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [MoneyInputFormatter()],
+            keyboardType: TextInputType.number,
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.all(10),
