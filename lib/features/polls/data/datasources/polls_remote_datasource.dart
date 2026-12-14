@@ -131,7 +131,8 @@ class PollsRemoteDataSource {
       String groupId, String pollId, String optId) async {
     final res =
         await _dio.delete(ApiConstants.pollOptionById(groupId, pollId, optId));
-    return PollDetail.fromJson(_unwrapMap(res.data)!);
+    _throwIfError(res.data);
+    return getPoll(groupId, pollId);
   }
 
   // ── Deadline ──────────────────────────────────────────────────────────────

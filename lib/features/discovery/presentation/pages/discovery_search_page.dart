@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/feature_flags.dart';
 import '../../../../shared/presentation/widgets/avatar_widget.dart';
+import '../../../../shared/presentation/widgets/input_suffix_button.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../auth/presentation/providers/account_store.dart';
 import '../../data/discovery_datasource.dart';
@@ -379,7 +380,8 @@ class _DiscoverySearchPageState extends ConsumerState<DiscoverySearchPage> {
               ),
               suffixIcon: _query.text.isEmpty
                   ? null
-                  : IconButton(
+                  : InputSuffixButton(
+                      tooltip: 'Limpar pesquisa',
                       onPressed: () {
                         _query.clear();
                         _onQueryChanged('');
@@ -644,15 +646,16 @@ class _GroupCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    Text(
-                      item.code,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                        color: colors.onSurfaceVariant,
+                    if (item.code.isNotEmpty)
+                      Text(
+                        item.code,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.5,
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 7),
                     Text(
                       '${item.city ?? 'Local não informado'} · '

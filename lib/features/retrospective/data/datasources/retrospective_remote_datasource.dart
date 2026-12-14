@@ -7,7 +7,7 @@ class RetrospectiveRemoteDataSource {
   final Dio _dio;
   const RetrospectiveRemoteDataSource(this._dio);
 
-  // GET /api/Retrospective/group/{groupId}?playerId=&year= (só admin da patota)
+  // GET /api/Retrospective/group/{groupId}?playerId=&year=
   Future<PlayerRetrospective> fetch(String groupId,
       {String? playerId, int? year}) async {
     final res = await _dio.get(

@@ -136,8 +136,27 @@ class _Step6State extends ConsumerState<Step6PosJogoPage> {
     final timeStr =
         '${(_goalMinute ~/ 60).toString().padLeft(2, '0')}:${(_goalMinute % 60).toString().padLeft(2, '0')}';
 
-    if (_editingGoalId != null) {
-      await ref.read(matchNotifierProvider.notifier).updateGoal(
+    final editingGoal = ref
+        .read(matchNotifierProvider)
+        .goals
+        .where((g) => g.goalId == _editingGoalId)
+        .firstOrNull;
+    bool saved;
+    if (editingGoal != null && editingGoal.goalId.startsWith('quick-')) {
+      saved = await ref.read(matchNotifierProvider.notifier).changeQuickGoal(
+        editingGoal.team,
+        quickGoalId: editingGoal.goalId.startsWith('quick-id-')
+            ? editingGoal.goalId.substring(9)
+            : null,
+        goal: {
+          'scorerPlayerId': scorer.playerId,
+          if (assist != null) 'assistPlayerId': assist.playerId,
+          'time': editingGoal.time == null ? null : timeStr,
+          'isOwnGoal': _isOwnGoal
+        },
+      );
+    } else if (_editingGoalId != null) {
+      saved = await ref.read(matchNotifierProvider.notifier).updateGoal(
             goalId: _editingGoalId!,
             scorerPlayerId: scorer.playerId,
             assistPlayerId: assist?.playerId,
@@ -145,14 +164,14 @@ class _Step6State extends ConsumerState<Step6PosJogoPage> {
             isOwnGoal: _isOwnGoal,
           );
     } else {
-      await ref.read(matchNotifierProvider.notifier).addGoal(
+      saved = await ref.read(matchNotifierProvider.notifier).addGoal(
             scorerPlayerId: scorer.playerId,
             assistPlayerId: assist?.playerId,
             time: timeStr,
             isOwnGoal: _isOwnGoal,
           );
     }
-    _resetGoalForm();
+    if (saved) _resetGoalForm();
   }
 
   Future<void> _saveScore() async {
@@ -908,10 +927,22 @@ class _Step6State extends ConsumerState<Step6PosJogoPage> {
                     participants: allParticipants,
                     icons: icons,
                     isAdmin: true,
-                    onEdit: () => _editGoal(g, allParticipants),
-                    onRemove: () => ref
-                        .read(matchNotifierProvider.notifier)
-                        .removeGoal(g.goalId),
+                    onEdit: g.goalId.startsWith('inferred-')
+                        ? null
+                        : () => _editGoal(g, allParticipants),
+                    onRemove: g.goalId.startsWith('inferred-')
+                        ? null
+                        : () => g.goalId.startsWith('quick-')
+                            ? ref
+                                .read(matchNotifierProvider.notifier)
+                                .changeQuickGoal(g.team,
+                                    quickGoalId:
+                                        g.goalId.startsWith('quick-id-')
+                                            ? g.goalId.substring(9)
+                                            : null)
+                            : ref
+                                .read(matchNotifierProvider.notifier)
+                                .removeGoal(g.goalId),
                   );
                 }),
             ],

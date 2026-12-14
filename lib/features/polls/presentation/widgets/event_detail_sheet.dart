@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/money_input.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/realtime/realtime_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -45,6 +46,7 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
   bool _detailsOpen = false;
   int _tab = 0; // 0 = Resultados, 1 = Presenças
 
+  final _titleCtrl = TextEditingController();
   final _descriptionCtrl = TextEditingController();
   final _costAmountCtrl = TextEditingController();
   String _costTypeDraft = '';
@@ -70,6 +72,7 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
 
   @override
   void dispose() {
+    _titleCtrl.dispose();
     _descriptionCtrl.dispose();
     _costAmountCtrl.dispose();
     super.dispose();
@@ -185,10 +188,12 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
   }
 
   void _resetDetailsDraft() {
+    _titleCtrl.text = _poll.title;
     _descriptionCtrl.text = _poll.description ?? '';
     _costTypeDraft = _poll.costType ?? '';
-    _costAmountCtrl.text =
-        _poll.costAmount != null ? _poll.costAmount!.toStringAsFixed(2) : '';
+    _costAmountCtrl.text = _poll.costAmount != null
+        ? _poll.costAmount!.toStringAsFixed(2).replaceAll('.', ',')
+        : '';
   }
 
   String? get _myVote =>
@@ -412,6 +417,11 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
   }
 
   Future<void> _saveDetails() async {
+    if (_titleCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Informe o nome do evento.')));
+      return;
+    }
     final amountText = _costAmountCtrl.text.trim().replaceAll(',', '.');
     final amount = amountText.isEmpty ? null : double.tryParse(amountText);
     if (amountText.isNotEmpty && amount == null) {
@@ -423,11 +433,13 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
 
     setState(() => _saving = true);
     try {
-      final updated = await _ds.updatePollDetails(widget.groupId, _poll.id, {
+      await _ds.updatePollDetails(widget.groupId, _poll.id, {
+        'title': _titleCtrl.text.trim(),
         'description': _descriptionCtrl.text.trim(),
         'costType': _costTypeDraft.isNotEmpty ? _costTypeDraft : '',
-        'costAmount': amount,
+        'costAmount': _costTypeDraft.isEmpty ? 0 : (amount ?? 0),
       });
+      final updated = await _ds.getPoll(widget.groupId, _poll.id);
       setState(() {
         _poll = updated;
         _detailsOpen = false;
@@ -565,6 +577,12 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
               )),
           const SizedBox(height: 8),
           TextField(
+            controller: _titleCtrl,
+            decoration: const InputDecoration(
+                labelText: 'Nome do evento', isDense: true),
+          ),
+          const SizedBox(height: 10),
+          TextField(
             controller: _descriptionCtrl,
             minLines: 2,
             maxLines: 4,
@@ -597,10 +615,11 @@ class _EventDetailSheetState extends ConsumerState<EventDetailSheet> {
                 width: 110,
                 child: TextField(
                   controller: _costAmountCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration:
-                      const InputDecoration(labelText: 'Valor', isDense: true),
+                  inputFormatters: [MoneyInputFormatter()],
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                      labelText: 'Valor',
+                      isDense: true),
                 ),
               ),
           ]),

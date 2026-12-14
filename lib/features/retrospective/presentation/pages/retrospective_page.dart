@@ -13,7 +13,7 @@ import '../providers/retrospective_provider.dart';
 import '../widgets/retro_story_card.dart';
 import 'retrospective_stories_page.dart';
 
-/// Retrospectiva da temporada (estilo Wrapped). Só o admin da patota vê, e escolhe o jogador.
+/// Retrospectiva da temporada para patotas que receberam acesso.
 class RetrospectivePage extends ConsumerStatefulWidget {
   const RetrospectivePage({super.key});
 
@@ -24,15 +24,14 @@ class RetrospectivePage extends ConsumerStatefulWidget {
 class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
   String? _playerId;
   int? _year;
+  String? _guestGroupId;
+  String? _loadedGroupId;
 
   @override
   Widget build(BuildContext context) {
     final account = ref.watch(accountStoreProvider).activeAccount;
     final activePlayer = ref.watch(activePlayerProvider);
     final groupId = account?.activeGroupId ?? activePlayer?.groupId;
-    final isAdmin = groupId != null &&
-        groupId.isNotEmpty &&
-        (account?.isGroupAdmin(groupId) ?? false);
 
     return Scaffold(
       body: Column(children: [
@@ -43,22 +42,76 @@ class _RetrospectivePageState extends ConsumerState<RetrospectivePage> {
         ),
         Expanded(
           child: groupId == null || groupId.isEmpty
-              ? const NoActiveGroupView(
-                  message: 'Selecione uma patota para ver a retrospectiva.')
-              : !isAdmin
-                  ? const _Message(
-                      icon: Icons.lock_outline_rounded,
-                      title: 'Só para o admin da patota',
-                      message:
-                          'A retrospectiva fica disponível apenas para quem administra a patota.',
-                    )
-                  : _content(groupId),
+              ? _guestGroups()
+              : _enabledContent(groupId),
         ),
       ]),
     );
   }
 
+  Widget _enabledContent(String groupId) =>
+      ref.watch(retrospectiveAccessProvider(groupId)).when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => _Message(
+                icon: Icons.error_outline_rounded,
+                title: 'Não foi possível carregar',
+                message: extractDioError(e),
+                onRetry: () =>
+                    ref.invalidate(retrospectiveAccessProvider(groupId))),
+            data: (enabled) => enabled
+                ? _content(groupId)
+                : const _Message(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Retrospectiva indisponível',
+                    message:
+                        'A retrospectiva ainda não foi liberada para esta patota.'),
+          );
+
+  Widget _guestGroups() => ref.watch(retrospectiveGroupsProvider).when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => _Message(
+            icon: Icons.error_outline_rounded,
+            title: 'Não foi possível carregar',
+            message: extractDioError(e),
+            onRetry: () => ref.invalidate(retrospectiveGroupsProvider)),
+        data: (groups) {
+          if (groups.isEmpty)
+            return const NoActiveGroupView(
+                message: 'Nenhuma patota liberou a retrospectiva para você.');
+          final selected = groups.any((g) => g.id == _guestGroupId)
+              ? _guestGroupId!
+              : groups.first.id;
+          return Column(children: [
+            if (groups.length > 1)
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: selected,
+                    decoration: const InputDecoration(labelText: 'Patota'),
+                    items: [
+                      for (final group in groups)
+                        DropdownMenuItem(
+                            value: group.id,
+                            child: Text(group.name,
+                                overflow: TextOverflow.ellipsis))
+                    ],
+                    onChanged: (id) => setState(() {
+                      _guestGroupId = id;
+                      _playerId = null;
+                      _year = null;
+                    }),
+                  )),
+            Expanded(child: _enabledContent(selected)),
+          ]);
+        },
+      );
+
   Widget _content(String groupId) {
+    if (_loadedGroupId != groupId) {
+      _loadedGroupId = groupId;
+      _playerId = null;
+      _year = null;
+    }
     final query = (groupId: groupId, playerId: _playerId, year: _year);
     return ref.watch(retrospectiveProvider(query)).when(
           loading: () => const Center(child: CircularProgressIndicator()),

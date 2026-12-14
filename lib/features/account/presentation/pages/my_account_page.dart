@@ -331,6 +331,12 @@ class _GroupsTab extends StatelessWidget {
             icon: const Icon(Icons.add_rounded),
             label: const Text('Nova patota'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/app/join-group'),
+            icon: const Icon(Icons.login),
+            label: const Text('Entrar em uma patota'),
+          ),
         ],
       ),
     );

@@ -87,15 +87,17 @@ class AppPageHeader extends StatelessWidget {
                     const SizedBox(width: 10),
                   ],
                   iconWidget ??
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: context.appSurfaceSubtle,
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: context.appBorder),
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: context.appSuccessContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child:
+                              Icon(icon, size: 18, color: context.appSuccess),
                         ),
-                        child: Icon(icon, size: 21),
                       ),
                   const SizedBox(width: 11),
                   Expanded(

@@ -2,8 +2,6 @@ const shellAdminOnlyMenuPaths = <String>{
   '/app/birthdays',
   '/app/team-builder',
   '/app/settings',
-  '/app/conquistas',
-  '/app/retrospectiva',
   '/app/applicants',
 };
 
@@ -34,9 +32,14 @@ String? guestOnlyRedirect({
   const allowedPaths = <String>{
     '/app/match-invitations',
     '/app/account',
+    '/app/groups',
+    '/app/join-group',
     '/app/theme',
+    '/app/retrospectiva',
+    '/app/conquistas',
   };
   if (allowedPaths.contains(location) ||
+      RegExp(r'^/entrar/[a-zA-Z0-9]{8}$').hasMatch(location) ||
       location.startsWith('/app/guest-match/')) {
     return null;
   }
@@ -53,17 +56,18 @@ bool isShellMenuItemVisible({
   bool canSeeReplays = false,
   bool canSeeApplicants = true,
   bool isGroupGuest = false,
+  bool canSeeRetrospective = false,
 }) {
+  if (path == '/app/team-builder') return false;
+  if (path == '/app/retrospectiva') return canSeeRetrospective;
   if (isGroupGuest &&
       !isAdmin &&
       const {
         '/app/visual-stats',
-        '/app/conquistas',
         '/app/calendar',
         '/app/absences',
         '/app/polls/votes',
         '/app/payments',
-        '/app/retrospectiva',
         '/app/team-builder',
       }.contains(path)) {
     return false;

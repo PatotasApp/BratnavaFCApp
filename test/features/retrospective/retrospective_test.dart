@@ -193,16 +193,38 @@ void main() {
           'retrospectiva-2026-caio-resumo');
     });
 
-    test('retrospectiva aparece no menu só para admin', () {
-      expect(shellAdminOnlyMenuPaths, contains('/app/retrospectiva'));
+    test('retrospectiva só aparece quando liberada, inclusive para convidados',
+        () {
+      expect(shellAdminOnlyMenuPaths, isNot(contains('/app/retrospectiva')));
       expect(
           isShellMenuItemVisible(
               path: '/app/retrospectiva', isAdmin: false, canSeeStats: true),
           isFalse);
       expect(
+          guestOnlyRedirect(location: '/app/retrospectiva', isGuestOnly: true),
+          isNull);
+      expect(
           isShellMenuItemVisible(
-              path: '/app/retrospectiva', isAdmin: true, canSeeStats: false),
+              path: '/app/retrospectiva',
+              isAdmin: true,
+              canSeeStats: false,
+              canSeeRetrospective: true),
           isTrue);
+      expect(
+          isShellMenuItemVisible(
+              path: '/app/retrospectiva',
+              isAdmin: false,
+              canSeeStats: false,
+              isGroupGuest: true,
+              canSeeRetrospective: true),
+          isTrue);
+      expect(
+          isShellMenuItemVisible(
+              path: '/app/team-builder',
+              isAdmin: true,
+              canSeeStats: true,
+              canSeeRetrospective: true),
+          isFalse);
     });
   });
 
