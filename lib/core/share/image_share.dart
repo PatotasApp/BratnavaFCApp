@@ -53,12 +53,14 @@ class ImageShare {
   }
 
   /// Menu de compartilhar do sistema (WhatsApp, Instagram, salvar...).
+  /// [origin] vem de `shareOriginOf`; sem ele o menu não abre no iOS.
   static Future<void> shareSystem(Uint8List png,
-      {String name = 'patotasapp', String? text}) async {
+      {required Rect origin, String name = 'patotasapp', String? text}) async {
     final file = await _save(png, name);
     await Share.shareXFiles(
       [XFile(file.path, mimeType: 'image/png')],
       text: text,
+      sharePositionOrigin: origin,
     );
   }
 }

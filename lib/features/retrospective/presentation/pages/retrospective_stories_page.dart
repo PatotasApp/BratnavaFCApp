@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/share/image_share.dart';
+import '../../../../core/share/share_origin.dart';
 import '../../../../core/theme/retro_colors.dart';
 import '../../domain/entities/player_retrospective.dart';
 import '../../domain/retrospective_stories.dart';
@@ -190,14 +191,16 @@ class _RetroShareSheetState extends State<RetroShareSheet> {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    var captured = false;
     try {
       final png = await ImageShare.capture(_boundary,
           pixelRatio: RetroShareSheet.pixelRatio);
+      captured = true;
       final msg = await action(png);
       if (msg != null) messenger.showSnackBar(SnackBar(content: Text(msg)));
     } catch (e) {
-      messenger.showSnackBar(
-          const SnackBar(content: Text('Não foi possível gerar a imagem.')));
+      messenger
+          .showSnackBar(SnackBar(content: Text(_errorMessage(e, captured))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -210,21 +213,32 @@ class _RetroShareSheetState extends State<RetroShareSheet> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
+    var captured = false;
     try {
       final png = await ImageShare.capture(_boundary,
           pixelRatio: RetroShareSheet.pixelRatio);
+      captured = true;
       nav.pop();
       // Aguarda a animação de fechar o sheet antes de apresentar outro modal.
       await Future.delayed(const Duration(milliseconds: 350));
       final msg = await action(png);
       if (msg != null) messenger.showSnackBar(SnackBar(content: Text(msg)));
     } catch (e) {
-      final msg = e is PlatformException && e.code == 'not_installed'
-          ? 'Instagram não está instalado no dispositivo.'
-          : 'Não foi possível gerar a imagem.';
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(_errorMessage(e, captured))));
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _errorMessage(Object e, bool captured) {
+    debugPrint(
+        'Falha ao compartilhar a retrospectiva (imagem gerada: $captured): $e');
+    if (e is PlatformException && e.code == 'not_installed') {
+      return 'Instagram não está instalado no dispositivo.';
+    }
+    return captured
+        ? 'Não foi possível compartilhar a imagem.'
+        : 'Não foi possível gerar a imagem.';
   }
 
   String get _name => storyFileName(widget.r, widget.story);
@@ -289,13 +303,18 @@ _Option(
                   icon: Icons.more_horiz_rounded,
                   gradient: const [RetroColors.darkA, RetroColors.darkA],
                   busy: _busy,
-                  onTap: () => _runAndClose((png) async {
-                    await ImageShare.shareSystem(png,
-                        name: _name,
-                        text:
-                            'Minha retrospectiva ${widget.r.period.label} no PatotasApp');
-                    return null;
-                  }),
+                  onTap: () {
+                    // Antes de fechar a folha: depois o contexto não existe mais.
+                    final origin = shareOriginOf(context);
+                    _runAndClose((png) async {
+                      await ImageShare.shareSystem(png,
+                          origin: origin,
+                          name: _name,
+                          text:
+                              'Minha retrospectiva ${widget.r.period.label} no PatotasApp');
+                      return null;
+                    });
+                  },
                 ),
               ]),
             ]),

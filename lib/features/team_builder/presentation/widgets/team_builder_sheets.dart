@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../../../core/share/image_share.dart';
+import '../../../../core/share/share_origin.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/team_builder_models.dart';
 import '../../domain/team_builder_format.dart';
@@ -243,17 +244,22 @@ class _ShareSheetState extends State<_ShareSheet> {
     if (_busy) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    var captured = false;
     try {
       await _logo;
       // Garante que o quadro com o logo já foi pintado antes de capturar.
       await WidgetsBinding.instance.endOfFrame;
       final png = await ImageShare.capture(_cardKey,
           pixelRatio: 1080 / teamBuilderShareCardWidth);
+      captured = true;
       final msg = await action(png);
       if (msg != null) messenger.showSnackBar(SnackBar(content: Text(msg)));
-    } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Não deu para gerar a imagem. Tente de novo.')));
+    } catch (e) {
+      debugPrint('Falha ao compartilhar o time (imagem gerada: $captured): $e');
+      messenger.showSnackBar(SnackBar(
+          content: Text(captured
+              ? 'Não deu para compartilhar a imagem. Tente de novo.'
+              : 'Não deu para gerar a imagem. Tente de novo.')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -264,10 +270,14 @@ class _ShareSheetState extends State<_ShareSheet> {
           ? 'Imagem copiada. É só colar no WhatsApp ou onde quiser.'
           : 'Não deu para copiar a imagem neste aparelho.');
 
-  void _more() => _run((png) async {
-        await ImageShare.shareSystem(png, name: 'monte-seu-time');
-        return null;
-      });
+  void _more() {
+    final origin = shareOriginOf(context);
+    _run((png) async {
+      await ImageShare.shareSystem(png,
+          origin: origin, name: 'monte-seu-time');
+      return null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/share/share_origin.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/presentation/widgets/app_page_header.dart';
 import '../../../../shared/presentation/widgets/no_active_group_view.dart';
@@ -29,6 +30,7 @@ class _SeasonSummaryPageState extends ConsumerState<SeasonSummaryPage> {
   final _cardKey = GlobalKey();
 
   Future<void> _shareImage(SeasonSummary data) async {
+    final origin = shareOriginOf(context);
     try {
       final boundary =
           _cardKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -41,9 +43,11 @@ class _SeasonSummaryPageState extends ConsumerState<SeasonSummaryPage> {
               mimeType: 'image/png', name: 'temporada.png')
         ],
         text: _shareText(data),
+        sharePositionOrigin: origin,
       );
-    } catch (_) {
-      await Share.share(_shareText(data));
+    } catch (e) {
+      debugPrint('Falha ao compartilhar a imagem da temporada: $e');
+      await Share.share(_shareText(data), sharePositionOrigin: origin);
     }
   }
 
