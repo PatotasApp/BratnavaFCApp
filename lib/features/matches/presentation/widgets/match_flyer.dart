@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/share/share_origin.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/match_models.dart';
 
@@ -194,11 +195,13 @@ class _MatchCardDialogState extends State<_MatchCardDialog> {
 
   Future<void> _shareImage() async {
     if (_imageBase64 == null) return;
+    final origin = shareOriginOf(context);
     final bytes = base64Decode(_imageBase64!);
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/patotas_card.png');
     await file.writeAsBytes(bytes);
-    await Share.shareXFiles([XFile(file.path)], text: 'Escalação PatotasApp');
+    await Share.shareXFiles([XFile(file.path)],
+        text: 'Escalação PatotasApp', sharePositionOrigin: origin);
   }
 
   @override

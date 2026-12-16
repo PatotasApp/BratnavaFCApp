@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../constants/app_constants.dart';
+import 'share_origin.dart';
 
 /// Tipos de link compartilhável. Os caminhos são os mesmos do site
 /// (BratnavaFCFront: src/share/shareLinks.ts) — mantenha os dois iguais.
@@ -90,8 +91,7 @@ enum _ShareLinkAction { copy, system }
 /// Mostra as ações de compartilhamento e, quando solicitado, abre a folha do
 /// sistema. A opção de copiar fica disponível em qualquer versão do Android/iOS.
 Future<void> shareLink(BuildContext context, String url, {String? text}) async {
-  final box = context.findRenderObject() as RenderBox?;
-  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  final origin = shareOriginOf(context);
   final action = await showModalBottomSheet<_ShareLinkAction>(
     context: context,
     showDragHandle: true,
